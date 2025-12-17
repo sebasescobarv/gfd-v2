@@ -1,0 +1,10 @@
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 0001_init_empty, init empty
+INFO  [alembic.runtime.migration] Running upgrade  -> 0001_init_empty, init empty
+INFO  [alembic.runtime.migration] Running upgrade 0001_init_empty -> 098d42856abb, baseline (no-op)
+INFO  [alembic.runtime.migration] Running upgrade 0001_init_empty -> 098d42856abb, baseline (no-op)
+INFO  [alembic.runtime.migration] Running upgrade 098d42856abb -> e9fb0eeac90f, create usuarios
+INFO  [alembic.runtime.migration] Running upgrade 098d42856abb -> e9fb0eeac90f, create usuarios
