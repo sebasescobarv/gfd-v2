@@ -31,6 +31,7 @@ class UserCreate(BaseModel):
     email: str
     password: str
     rol: UserRole
+    is_active: bool
 
 
 class UserUpdate(BaseModel):
@@ -42,4 +43,4 @@ class UserUpdate(BaseModel):
     numero_documento: str | None = None
     email: str | None = None
     rol: UserRole | None = None
-    is_active: bool | None = None
+    is_active: bool
