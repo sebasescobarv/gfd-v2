@@ -8,6 +8,10 @@ from app.api.v1.users import router as users_router
 from app.api.v1.titulos_mineros import router as titulos_mineros_router
 from app.api.v1.minerales import router as minerales_router
 from app.api.v1.titulo_mineral import router as titulo_mineral_router
+from app.api.v1.turnos import router as turnos_router
+from app.api.v1.frentes_produccion import router as frentes_produccion_router
+from app.api.v1.produccion import router as produccion_router
+from app.api.v1.archivos_geoespaciales import router as archivos_geo_router
 
 app = FastAPI(
     title=settings.PROJECT_NAME,
@@ -28,7 +32,10 @@ app.include_router(users_router, prefix="/api/v1", tags=["users"])
 app.include_router(titulos_mineros_router, prefix="/api/v1", tags=["titulos-mineros"])
 app.include_router(minerales_router, prefix="/api/v1", tags=["minerales"])
 app.include_router(titulo_mineral_router, prefix="/api/v1", tags=["titulos-mineros-minerales"])
-
+app.include_router(turnos_router, prefix="/api/v1", tags=["turnos"])
+app.include_router(frentes_produccion_router, prefix="/api/v1", tags=["frentes-produccion"])
+app.include_router(produccion_router, prefix="/api/v1", tags=["produccion"])
+app.include_router(archivos_geo_router, prefix="/api/v1", tags=["archivos-geoespaciales"])
 
 @app.get("/health", tags=["health"])
 async def health_root():
