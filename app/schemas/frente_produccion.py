@@ -8,15 +8,15 @@ class FrenteProduccionCreate(BaseModel):
     id_titular: int = Field(gt=0)
     id_titulo_minero: int = Field(gt=0)
     nombre: str = Field(min_length=2, max_length=100)
-    lat: float
-    lng: float
+    lat: float = Field(ge=-90, le=90)
+    lng: float = Field(ge=-180, le=180)
     tipo_frente: str | None = Field(default=None, max_length=50)
 
 
 class FrenteProduccionUpdate(BaseModel):
     nombre: str | None = Field(default=None, min_length=2, max_length=100)
-    lat: float | None = None
-    lng: float | None = None
+    lat: float | None = Field(default=None, ge=-90, le=90)
+    lng: float | None = Field(default=None, ge=-180, le=180)
     tipo_frente: str | None = Field(default=None, max_length=50)
 
 

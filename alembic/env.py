@@ -52,6 +52,7 @@ def run_migrations_online() -> None:
     connectable = create_engine(
         settings.DATABASE_URL_SYNC,
         poolclass=pool.NullPool,
+        echo=True,
     )
 
     # Ensure schema exists (autocommit connection)
@@ -70,9 +71,9 @@ def run_migrations_online() -> None:
         # IMPORTANT:
         # Include `public` so PostGIS types/functions (geometry, ST_*)
         # are visible while still defaulting objects to `gfd`
-        connection.execute(
+        """connection.execute(
             text(f"SET search_path TO {APP_SCHEMA}, public")
-        )
+        )"""
 
         context.configure(
             connection=connection,

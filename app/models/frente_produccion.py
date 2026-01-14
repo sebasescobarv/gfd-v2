@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 
 from geoalchemy2 import Geometry
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, func
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Float, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base
@@ -35,9 +35,14 @@ class FrenteProduccion(Base):
 
     nombre: Mapped[str] = mapped_column(String(100), nullable=False)
 
+    # NEW: columnas reales
+    lat: Mapped[float] = mapped_column(Float, nullable=False)
+    lng: Mapped[float] = mapped_column(Float, nullable=False)
+
+    # geometry se mantiene (lo setea el trigger en DB)
     coordenadas: Mapped[object] = mapped_column(
         Geometry(geometry_type="POINT", srid=4326),
-        nullable=False,
+        nullable=True,  # se setea automáticamente; la fila se inserta con trigger BEFORE
     )
 
     tipo_frente: Mapped[str | None] = mapped_column(String(50), nullable=True)

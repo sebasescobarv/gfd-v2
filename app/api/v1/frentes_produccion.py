@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.audit import audit
@@ -42,16 +42,18 @@ async def create_frente_produccion(
     if titulo.id_titular != data.id_titular:
         raise HTTPException(status_code=409, detail="id_titular no coincide con el titular del título minero")
 
+    # Nota: coordenadas (geometry) se setea por trigger en DB a partir de lat/lng
     frente = FrenteProduccion(
         id_usuario_creador=user.id,
         id_titular=data.id_titular,
         id_titulo_minero=data.id_titulo_minero,
         nombre=data.nombre.strip(),
-        coordenadas=func.ST_SetSRID(func.ST_MakePoint(data.lng, data.lat), 4326),
+        lat=data.lat,
+        lng=data.lng,
         tipo_frente=data.tipo_frente.strip() if data.tipo_frente else None,
     )
     db.add(frente)
-    await db.flush()
+    await db.flush()  # para obtener frente.id antes de auditar
 
     await audit(
         db,
@@ -64,29 +66,20 @@ async def create_frente_produccion(
     )
 
     await db.commit()
+    await db.refresh(frente)
 
-    # re-leer para devolver lat/lng
-    stmt = select(
-        FrenteProduccion,
-        func.ST_Y(FrenteProduccion.coordenadas).label("lat"),
-        func.ST_X(FrenteProduccion.coordenadas).label("lng"),
-    ).where(FrenteProduccion.id == frente.id)
-
-    row = (await db.execute(stmt)).first()
-
-    f = row.FrenteProduccion
     return FrenteProduccionOut(
-        id=f.id,
-        id_usuario_creador=f.id_usuario_creador,
-        id_titular=f.id_titular,
-        id_titulo_minero=f.id_titulo_minero,
-        nombre=f.nombre,
-        lat=row.lat,
-        lng=row.lng,
-        tipo_frente=f.tipo_frente,
-        is_active=f.is_active,
-        created_at=f.created_at,
-        updated_at=f.updated_at,
+        id=frente.id,
+        id_usuario_creador=frente.id_usuario_creador,
+        id_titular=frente.id_titular,
+        id_titulo_minero=frente.id_titulo_minero,
+        nombre=frente.nombre,
+        lat=frente.lat,
+        lng=frente.lng,
+        tipo_frente=frente.tipo_frente,
+        is_active=frente.is_active,
+        created_at=frente.created_at,
+        updated_at=frente.updated_at,
     )
 
 
@@ -107,8 +100,8 @@ async def list_frentes_produccion(
         FrenteProduccion.id,
         FrenteProduccion.id_titulo_minero,
         FrenteProduccion.nombre,
-        func.ST_Y(FrenteProduccion.coordenadas).label("lat"),
-        func.ST_X(FrenteProduccion.coordenadas).label("lng"),
+        FrenteProduccion.lat,
+        FrenteProduccion.lng,
     )
 
     if not include_inactive:
@@ -151,35 +144,28 @@ async def get_frente_produccion(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    stmt = select(
-        FrenteProduccion,
-        func.ST_Y(FrenteProduccion.coordenadas).label("lat"),
-        func.ST_X(FrenteProduccion.coordenadas).label("lng"),
-    ).where(FrenteProduccion.id == frente_id)
-
-    row = (await db.execute(stmt)).first()
-    if not row:
+    res = await db.execute(select(FrenteProduccion).where(FrenteProduccion.id == frente_id))
+    frente = res.scalar_one_or_none()
+    if not frente:
         raise HTTPException(status_code=404, detail="Frente de producción no encontrado")
 
-    f = row.FrenteProduccion
-
-    if user.rol == UserRole.titular and f.id_titular != user.id:
+    if user.rol == UserRole.titular and frente.id_titular != user.id:
         raise HTTPException(status_code=403, detail="No autorizado")
     if user.rol not in (UserRole.admin_gfd, UserRole.titular):
         raise HTTPException(status_code=403, detail="No autorizado")
 
     return FrenteProduccionOut(
-        id=f.id,
-        id_usuario_creador=f.id_usuario_creador,
-        id_titular=f.id_titular,
-        id_titulo_minero=f.id_titulo_minero,
-        nombre=f.nombre,
-        lat=row.lat,
-        lng=row.lng,
-        tipo_frente=f.tipo_frente,
-        is_active=f.is_active,
-        created_at=f.created_at,
-        updated_at=f.updated_at,
+        id=frente.id,
+        id_usuario_creador=frente.id_usuario_creador,
+        id_titular=frente.id_titular,
+        id_titulo_minero=frente.id_titulo_minero,
+        nombre=frente.nombre,
+        lat=frente.lat,
+        lng=frente.lng,
+        tipo_frente=frente.tipo_frente,
+        is_active=frente.is_active,
+        created_at=frente.created_at,
+        updated_at=frente.updated_at,
     )
 
 
@@ -207,13 +193,17 @@ async def update_frente_produccion(
     if "tipo_frente" in payload:
         frente.tipo_frente = payload["tipo_frente"].strip() if payload["tipo_frente"] else None
 
-    # actualizar coordenadas solo si vienen ambos
+    # actualizar coordenadas solo si vienen ambos (lat y lng)
     if ("lat" in payload) ^ ("lng" in payload):
         raise HTTPException(status_code=422, detail="Debe enviar lat y lng juntos para actualizar coordenadas")
 
     if "lat" in payload and "lng" in payload and payload["lat"] is not None and payload["lng"] is not None:
-        frente.coordenadas = func.ST_SetSRID(func.ST_MakePoint(payload["lng"], payload["lat"]), 4326)
+        # Nota: el trigger en DB recalcula FrenteProduccion.coordenadas
+        frente.lat = payload["lat"]
+        frente.lng = payload["lng"]
 
+    # updated_at: lo seteamos desde app para cambios no-geo (nombre/tipo/is_active)
+    # (si solo cambia lat/lng, el trigger también lo actualiza, pero esto no estorba)
     frente.updated_at = datetime.utcnow()
 
     await audit(
@@ -227,28 +217,20 @@ async def update_frente_produccion(
     )
 
     await db.commit()
-
-    stmt = select(
-        FrenteProduccion,
-        func.ST_Y(FrenteProduccion.coordenadas).label("lat"),
-        func.ST_X(FrenteProduccion.coordenadas).label("lng"),
-    ).where(FrenteProduccion.id == frente_id)
-
-    row = (await db.execute(stmt)).first()
-    f = row.FrenteProduccion
+    await db.refresh(frente)
 
     return FrenteProduccionOut(
-        id=f.id,
-        id_usuario_creador=f.id_usuario_creador,
-        id_titular=f.id_titular,
-        id_titulo_minero=f.id_titulo_minero,
-        nombre=f.nombre,
-        lat=row.lat,
-        lng=row.lng,
-        tipo_frente=f.tipo_frente,
-        is_active=f.is_active,
-        created_at=f.created_at,
-        updated_at=f.updated_at,
+        id=frente.id,
+        id_usuario_creador=frente.id_usuario_creador,
+        id_titular=frente.id_titular,
+        id_titulo_minero=frente.id_titulo_minero,
+        nombre=frente.nombre,
+        lat=frente.lat,
+        lng=frente.lng,
+        tipo_frente=frente.tipo_frente,
+        is_active=frente.is_active,
+        created_at=frente.created_at,
+        updated_at=frente.updated_at,
     )
 
 
@@ -281,26 +263,18 @@ async def deactivate_frente_produccion(
     )
 
     await db.commit()
-
-    stmt = select(
-        FrenteProduccion,
-        func.ST_Y(FrenteProduccion.coordenadas).label("lat"),
-        func.ST_X(FrenteProduccion.coordenadas).label("lng"),
-    ).where(FrenteProduccion.id == frente_id)
-
-    row = (await db.execute(stmt)).first()
-    f = row.FrenteProduccion
+    await db.refresh(frente)
 
     return FrenteProduccionOut(
-        id=f.id,
-        id_usuario_creador=f.id_usuario_creador,
-        id_titular=f.id_titular,
-        id_titulo_minero=f.id_titulo_minero,
-        nombre=f.nombre,
-        lat=row.lat,
-        lng=row.lng,
-        tipo_frente=f.tipo_frente,
-        is_active=f.is_active,
-        created_at=f.created_at,
-        updated_at=f.updated_at,
+        id=frente.id,
+        id_usuario_creador=frente.id_usuario_creador,
+        id_titular=frente.id_titular,
+        id_titulo_minero=frente.id_titulo_minero,
+        nombre=frente.nombre,
+        lat=frente.lat,
+        lng=frente.lng,
+        tipo_frente=frente.tipo_frente,
+        is_active=frente.is_active,
+        created_at=frente.created_at,
+        updated_at=frente.updated_at,
     )
