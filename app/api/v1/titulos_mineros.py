@@ -1,6 +1,8 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.audit import audit_durable, get_origen_ip, ACTION_CREATE
 
 from app.core.db import get_db
 from app.core.deps import get_current_user, require_role
@@ -21,6 +23,7 @@ router = APIRouter(prefix="/titulos-mineros", tags=["titulos-mineros"])
 
 @router.post("", response_model=TituloMineroOut, status_code=201)
 async def create_titulo_minero(
+    request: Request,
     data: TituloMineroCreate,
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_role(UserRole.admin_gfd)),
@@ -47,6 +50,16 @@ async def create_titulo_minero(
 
     db.add(titulo)
     await db.commit()
+
+    await audit_durable(
+        user_id=user.id,
+        accion=ACTION_CREATE,
+        entidad="titulos_mineros",
+        entidad_id=titulo.id,
+        descripcion=f"Título minero creado: {titulo.placa_mina}",
+        origen_ip=get_origen_ip(request),
+    )
+
 
     # 🔑 volver a leer con ST_X / ST_Y
     stmt = select(
