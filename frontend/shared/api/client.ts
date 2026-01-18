@@ -54,8 +54,26 @@ export async function apiFetch<T>(
 
   if (res.ok) return data as T;
 
-  if (res.status === 401) throw { kind: "Unauthorized", status: 401, data } satisfies ApiError;
-  if (res.status === 403) throw { kind: "Forbidden", status: 403, data } satisfies ApiError;
+  if (res.status === 401) {
+    // sesión inválida → logout inmediato
+    if (typeof window !== "undefined") {
+      const { clearToken } = await import("@/shared/auth/token");
+      clearToken();
+      window.location.href = "/login";
+    }
+
+    throw { kind: "Unauthorized", status: 401, data } satisfies ApiError;
+  }
+
+  if (res.status === 403) {
+    // no autorizado → UI dedicada
+    if (typeof window !== "undefined") {
+      window.location.href = "/unauthorized";
+    }
+
+    throw { kind: "Forbidden", status: 403, data } satisfies ApiError;
+  }
+
 
   if (res.status === 422) {
     throw {

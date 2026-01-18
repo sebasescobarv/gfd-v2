@@ -67,7 +67,7 @@ export default function LoginPage() {
               <label style={{ fontSize: 13, fontWeight: 600, display: "block" }}>Email</label>
               <input
                 {...register("email")}
-                placeholder="admin@gfd.local"
+                placeholder="ejemplo@correo.com"
                 style={{
                   width: "100%",
                   display: "block",
@@ -162,7 +162,7 @@ export default function LoginPage() {
         </div>
 
         <p style={{ marginTop: 14, textAlign: "center", fontSize: 12, color: "#6b7890" }}>
-          © {new Date().getFullYear()} Green Field — Asistencia a la producción minera
+          © {new Date().getFullYear()} GFD — Asistencia a la producción minera
         </p>
       </div>
     </main>
