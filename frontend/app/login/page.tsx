@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -16,6 +17,8 @@ const schema = z.object({
 type FormValues = z.infer<typeof schema>;
 
 export default function LoginPage() {
+  const router = useRouter();
+
   const [result, setResult] = useState<string>("");
   const [errorMsg, setErrorMsg] = useState<string>("");
 
@@ -35,7 +38,9 @@ export default function LoginPage() {
     try {
       const res = await loginApi(values);
       setToken(res.access_token);
-      setResult("✅ Sesión iniciada. Token guardado en localStorage (gfd_access_token).");
+
+      // Redirect inmediato al dashboard
+      router.replace("/dashboard");
     } catch (err: any) {
       setErrorMsg(JSON.stringify(err, null, 2));
     }

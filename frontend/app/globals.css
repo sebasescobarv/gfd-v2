@@ -1,12 +1,11 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
 
-html, body {
+html,
+body {
   height: 100%;
 }
 
 body {
-  background: #f6f7f9; /* ink-50 */
-  color: #2b313d;      /* ink-900 */
+  background: #f6f7f9;
+  color: #2b313d;
 }

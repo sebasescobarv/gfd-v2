@@ -7,12 +7,17 @@ from app.core.deps import get_current_user, require_role
 from app.core.security import hash_password
 from app.models.user import User, UserRole, DocumentType
 from app.models.operario import OperarioProfile
-from app.schemas.operario import OperarioCreateByTitular, OperarioOut, OperarioUpdateByTitular
+from app.schemas.operario import (
+    OperarioCreateByAdmin,
+    OperarioCreateByTitular,
+    OperarioOut,
+    OperarioUpdateByTitular,
+)
 
 router = APIRouter(prefix="/operarios", tags=["operarios"])
 
 
-# ---------------- Admin (solo lectura) ----------------
+# ---------------- Admin ----------------
 
 @router.get(
     "",
@@ -34,6 +39,77 @@ async def admin_get_operario(id_usuario: int, db: AsyncSession = Depends(get_db)
     if not item:
         raise HTTPException(status_code=404, detail="Operario no encontrado")
     return item
+
+
+@router.post(
+    "",
+    response_model=OperarioOut,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_role(UserRole.admin_gfd))],
+)
+async def admin_create_operario(
+    payload: OperarioCreateByAdmin,
+    db: AsyncSession = Depends(get_db),
+):
+    # Validar titular
+    titular = await db.get(User, payload.id_titular)
+    if not titular or titular.rol != UserRole.titular:
+        raise HTTPException(
+            status_code=422,
+            detail=[
+                {
+                    "loc": ["body", "id_titular"],
+                    "msg": "Titular inválido",
+                    "type": "value_error",
+                }
+            ],
+        )
+
+    # duplicados: email/documento
+    stmt = select(User).where(
+        or_(
+            User.email == payload.user.email,
+            User.numero_documento == payload.user.numero_documento,
+        )
+    )
+    if (await db.execute(stmt)).scalar_one_or_none():
+        raise HTTPException(
+            status_code=409,
+            detail="Ya existe un usuario con ese email o documento",
+        )
+
+    try:
+        # usuario base (operario)
+        user = User(
+            nombre1=payload.user.nombre1,
+            nombre2=payload.user.nombre2,
+            apellido1=payload.user.apellido1,
+            apellido2=payload.user.apellido2,
+            tipo_documento=DocumentType(payload.user.tipo_documento),
+            numero_documento=payload.user.numero_documento,
+            email=payload.user.email,
+            password_hash=hash_password(payload.user.password),
+            rol=UserRole.operario,
+            is_active=payload.user.is_active if payload.user.is_active is not None else True,
+        )
+        db.add(user)
+        await db.flush()  # user.id
+
+        # perfil operario
+        profile = OperarioProfile(
+            id_usuario=user.id,
+            id_titular=payload.id_titular,
+            id_titulo_principal=payload.id_titulo_principal,
+        )
+        db.add(profile)
+
+        await db.commit()
+        await db.refresh(profile)
+        return profile
+
+    except Exception:
+        await db.rollback()
+        raise
 
 
 # ---------------- Titular (crea y gestiona los suyos) ----------------
@@ -70,38 +146,46 @@ async def titular_create_operario(
         )
     )
     if (await db.execute(stmt)).scalar_one_or_none():
-        raise HTTPException(status_code=409, detail="Ya existe un usuario con ese email o documento")
+        raise HTTPException(
+            status_code=409,
+            detail="Ya existe un usuario con ese email o documento",
+        )
 
-    # usuario base (operario)
-    user = User(
-        nombre1=payload.nombre1,
-        nombre2=payload.nombre2,
-        apellido1=payload.apellido1,
-        apellido2=payload.apellido2,
-        tipo_documento=DocumentType(payload.tipo_documento),
-        numero_documento=payload.numero_documento,
-        email=payload.email,
-        password_hash=hash_password(payload.password),
-        rol=UserRole.operario,
-        is_active=True,
-    )
-    db.add(user)
-    await db.flush()  # user.id
+    try:
+        # usuario base (operario)
+        user = User(
+            nombre1=payload.nombre1,
+            nombre2=payload.nombre2,
+            apellido1=payload.apellido1,
+            apellido2=payload.apellido2,
+            tipo_documento=DocumentType(payload.tipo_documento),
+            numero_documento=payload.numero_documento,
+            email=payload.email,
+            password_hash=hash_password(payload.password),
+            rol=UserRole.operario,
+            is_active=True,
+        )
+        db.add(user)
+        await db.flush()  # user.id
 
-    # perfil operario (asociado al titular actual)
-    profile = OperarioProfile(
-        id_usuario=user.id,
-        id_titular=current_user.id,
-        id_titulo_principal=payload.id_titulo_principal,
-        telefono=payload.telefono,
-        tipo_direccion=payload.tipo_direccion,
-        direccion=payload.direccion,
-    )
-    db.add(profile)
+        # perfil operario (asociado al titular actual)
+        profile = OperarioProfile(
+            id_usuario=user.id,
+            id_titular=current_user.id,
+            id_titulo_principal=payload.id_titulo_principal,
+            telefono=payload.telefono,
+            tipo_direccion=payload.tipo_direccion,
+            direccion=payload.direccion,
+        )
+        db.add(profile)
 
-    await db.commit()
-    await db.refresh(profile)
-    return profile
+        await db.commit()
+        await db.refresh(profile)
+        return profile
+
+    except Exception:
+        await db.rollback()
+        raise
 
 
 @router.patch(
