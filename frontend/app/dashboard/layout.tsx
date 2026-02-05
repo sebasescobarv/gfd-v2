@@ -66,10 +66,12 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
 
     if (me?.rol === "admin_gfd") {
       base.push({ href: "/admin/users", label: "Usuarios" });
+      base.push({ href: "/admin/titulos-mineros", label: "Títulos mineros" });
     }
 
     return base;
   }, [me?.rol]);
+
 
   return (
     <div className="min-h-screen bg-[#f6f7f9]">

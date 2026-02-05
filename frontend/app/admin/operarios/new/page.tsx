@@ -212,7 +212,7 @@ export default function AdminOperariosNewPage() {
       );
 
       await queryClient.invalidateQueries({ queryKey: ["operarios"] });
-      router.push("/admin/users");
+      router.push("/admin/operarios");
     } catch (err: any) {
       if (err?.kind === "Validation") {
         const fieldErrors: Record<string, string> = err.fieldErrors ?? {};
