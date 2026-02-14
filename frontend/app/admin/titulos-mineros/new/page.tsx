@@ -108,7 +108,7 @@ export default function AdminTitulosMinerosNewPage() {
     handleSubmit,
     setError,
     formState: { errors, isSubmitting },
-  } = useForm<FormValues>({
+  } = useForm({  
     resolver: zodResolver(formSchema),
     defaultValues: {
       is_active: true,

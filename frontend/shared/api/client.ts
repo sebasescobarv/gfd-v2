@@ -7,12 +7,16 @@ if (!API_BASE_URL) {
 export type ApiError =
   | { kind: "Unauthorized"; status: 401; data?: any }
   | { kind: "Forbidden"; status: 403; data?: any }
-  | { kind: "Validation"; status: 422; fieldErrors: Record<string, string[]>; data?: any }
+  | {
+      kind: "Validation";
+      status: 422;
+      fieldErrors: Record<string, string[]>;
+      data?: any;
+    }
   | { kind: "Server"; status: number; data?: any }
   | { kind: "Network"; message: string };
 
 function toFieldErrorsFastAPI(data: any): Record<string, string[]> {
-  // FastAPI suele devolver 422 como: { detail: [ { loc: [...], msg: "...", type: "..." }, ... ] }
   const out: Record<string, string[]> = {};
   const detail = data?.detail;
 
@@ -20,7 +24,6 @@ function toFieldErrorsFastAPI(data: any): Record<string, string[]> {
 
   for (const item of detail) {
     const loc = Array.isArray(item?.loc) ? item.loc : [];
-    // intentamos tomar el nombre del campo del body: ["body", "email"] -> "email"
     const field = loc.length >= 2 ? String(loc[loc.length - 1]) : "form";
     const msg = item?.msg ? String(item.msg) : "Invalid value";
     out[field] = out[field] ? [...out[field], msg] : [msg];
@@ -35,10 +38,21 @@ export async function apiFetch<T>(
 ): Promise<T> {
   const { token, headers, ...rest } = options;
 
+  const hasBody =
+    "body" in rest && rest.body !== undefined && rest.body !== null;
+
+  const normalizedBody =
+    hasBody &&
+    typeof rest.body !== "string" &&
+    !(rest.body instanceof FormData)
+      ? JSON.stringify(rest.body)
+      : rest.body;
+
   let res: Response;
   try {
     res = await fetch(`${API_BASE_URL}${path}`, {
       ...rest,
+      body: normalizedBody,
       headers: {
         "Content-Type": "application/json",
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -46,16 +60,20 @@ export async function apiFetch<T>(
       },
     });
   } catch (e: any) {
-    throw { kind: "Network", message: e?.message ?? "Network error" } satisfies ApiError;
+    throw {
+      kind: "Network",
+      message: e?.message ?? "Network error",
+    } satisfies ApiError;
   }
 
   const contentType = res.headers.get("content-type") || "";
-  const data = contentType.includes("application/json") ? await res.json() : null;
+  const data = contentType.includes("application/json")
+    ? await res.json()
+    : null;
 
   if (res.ok) return data as T;
 
   if (res.status === 401) {
-    // sesión inválida → logout inmediato
     if (typeof window !== "undefined") {
       const { clearToken } = await import("@/shared/auth/token");
       clearToken();
@@ -66,14 +84,12 @@ export async function apiFetch<T>(
   }
 
   if (res.status === 403) {
-    // no autorizado → UI dedicada
     if (typeof window !== "undefined") {
       window.location.href = "/unauthorized";
     }
 
     throw { kind: "Forbidden", status: 403, data } satisfies ApiError;
   }
-
 
   if (res.status === 422) {
     throw {

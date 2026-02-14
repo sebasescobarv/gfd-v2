@@ -67,6 +67,8 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
     if (me?.rol === "admin_gfd") {
       base.push({ href: "/admin/users", label: "Usuarios" });
       base.push({ href: "/admin/titulos-mineros", label: "Títulos mineros" });
+      base.push({ href: "/admin/minerales", label: "Minerales" });
+      base.push({ href: "/admin/frentes-produccion", label: "Frentes de producción" });
     }
 
     return base;
