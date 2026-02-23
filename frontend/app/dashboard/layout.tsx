@@ -71,6 +71,10 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
       base.push({ href: "/admin/frentes-produccion", label: "Frentes de producción" });
     }
 
+    if (me?.rol === "operario") {
+      base.push({ href: "/operarios/produccion", label: "Registrar producción" });
+    }
+
     return base;
   }, [me?.rol]);
 

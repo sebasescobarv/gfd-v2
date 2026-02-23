@@ -1,3 +1,5 @@
+import { getToken } from "@/shared/auth/token";
+
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
 
 if (!API_BASE_URL) {
@@ -34,9 +36,18 @@ function toFieldErrorsFastAPI(data: any): Record<string, string[]> {
 
 export async function apiFetch<T>(
   path: string,
-  options: RequestInit & { token?: string } = {}
+  options: RequestInit & { token?: string; redirectOnForbidden?: boolean } = {}
 ): Promise<T> {
-  const { token, headers, ...rest } = options;
+  const {
+    token: tokenFromOptions,
+    headers,
+    redirectOnForbidden = true,
+    ...rest
+  } = options;
+
+  const token =
+    tokenFromOptions ??
+    (typeof window !== "undefined" ? getToken() : undefined);
 
   const hasBody =
     "body" in rest && rest.body !== undefined && rest.body !== null;
@@ -85,7 +96,15 @@ export async function apiFetch<T>(
 
   if (res.status === 403) {
     if (typeof window !== "undefined") {
-      window.location.href = "/unauthorized";
+      console.error("[apiFetch] 403 Forbidden", {
+        url: res.url,
+        path,
+        data,
+      });
+
+      if (redirectOnForbidden) {
+        window.location.href = "/unauthorized";
+      }
     }
 
     throw { kind: "Forbidden", status: 403, data } satisfies ApiError;
