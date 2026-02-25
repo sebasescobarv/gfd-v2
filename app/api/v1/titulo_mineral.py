@@ -1,21 +1,76 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from sqlalchemy import select, func
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.audit import audit
 from app.core.db import get_db
 from app.core.deps import get_current_user, require_role
-from app.core.audit import audit
 
-from app.models.user import User, UserRole
-from app.models.titulo_minero import TituloMinero
 from app.models.mineral import Mineral
+from app.models.titulo_minero import TituloMinero
 from app.models.titulo_mineral import TituloMineral
+from app.models.user import User, UserRole
+
 from app.schemas.mineral import MineralOut
 from app.schemas.titulo_minero import TituloMineroListOut
+from app.schemas.titulo_mineral import TituloMineralAssign, TituloMineralOut
 
 router = APIRouter(prefix="/titulos-mineros", tags=["titulos-mineros-minerales"])
+
+
+# =========================================================
+# ASSIGN (reemplazo total, atómico) - solo admin_gfd
+# PUT /titulos-mineros/{titulo_id}/minerales
+# =========================================================
+@router.put("/{titulo_id}/minerales", response_model=list[TituloMineralOut])
+async def assign_minerales_to_titulo(
+    titulo_id: int,
+    data: TituloMineralAssign,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_role(UserRole.admin_gfd)),
+):
+    # validar título existe
+    res = await db.execute(select(TituloMinero).where(TituloMinero.id == titulo_id))
+    titulo = res.scalar_one_or_none()
+    if not titulo:
+        raise HTTPException(status_code=404, detail="Título minero no encontrado")
+
+    # normalizar ids (evita duplicados)
+    minerales_ids = list(dict.fromkeys(data.minerales_ids))
+
+    # validar minerales existen
+    res = await db.execute(select(Mineral.id).where(Mineral.id.in_(minerales_ids)))
+    found = set(res.scalars().all())
+    missing = [mid for mid in minerales_ids if mid not in found]
+    if missing:
+        raise HTTPException(status_code=404, detail=f"Minerales no encontrados: {missing}")
+
+    # borrar relaciones actuales
+    await db.execute(
+        delete(TituloMineral).where(TituloMineral.id_titulo_minero == titulo_id)
+    )
+
+    # crear nuevas
+    db.add_all(
+        [TituloMineral(id_titulo_minero=titulo_id, id_mineral=mid) for mid in minerales_ids]
+    )
+
+    await audit(
+        db,
+        user_id=user.id,
+        accion="replace",
+        entidad="titulo_mineral",
+        entidad_id=str(titulo_id),
+        descripcion=f"Reemplaza minerales del titulo_id={titulo_id} por {minerales_ids}",
+        origen_ip=request.client.host if request.client else None,
+    )
+
+    await db.commit()
+
+    return [TituloMineralOut(id_mineral=mid) for mid in minerales_ids]
 
 
 # =========================================================
@@ -109,19 +164,14 @@ async def remove_mineral_from_titulo(
 
 # =========================================================
 # LIST MINERALS BY TITLE
-# GET /titulos-mineros/{titulo_id}/minerales
-# admin: cualquier título
-# titular: solo si el título es suyo
-# operario: NO en V1
 # =========================================================
 @router.get("/{titulo_id}/minerales", response_model=list[MineralOut])
 async def list_minerales_by_titulo(
     titulo_id: int,
-    include_inactive: bool = False,  # solo aplica para admin
+    include_inactive: bool = False,
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    # validar título existe y scope
     res = await db.execute(select(TituloMinero).where(TituloMinero.id == titulo_id))
     titulo = res.scalar_one_or_none()
     if not titulo:
@@ -130,9 +180,7 @@ async def list_minerales_by_titulo(
     if user.rol == UserRole.titular:
         if titulo.id_titular != user.id:
             raise HTTPException(status_code=403, detail="No autorizado")
-    elif user.rol == UserRole.admin_gfd:
-        pass
-    else:
+    elif user.rol != UserRole.admin_gfd:
         raise HTTPException(status_code=403, detail="No autorizado")
 
     stmt = (
@@ -141,32 +189,23 @@ async def list_minerales_by_titulo(
         .where(TituloMineral.id_titulo_minero == titulo_id)
     )
 
-    # reglas de visibilidad de inactivos
-    if user.rol != UserRole.admin_gfd:
+    if user.rol != UserRole.admin_gfd or not include_inactive:
         stmt = stmt.where(Mineral.is_active.is_(True))
-    else:
-        if not include_inactive:
-            stmt = stmt.where(Mineral.is_active.is_(True))
 
     res = await db.execute(stmt.order_by(Mineral.id.desc()))
     return list(res.scalars().all())
 
 
 # =========================================================
-# LIST TITLES BY MINERAL (con lat/lng)
-# GET /titulos-mineros/minerales/{mineral_id}/titulos-mineros
-# admin: todos
-# titular: solo sus títulos
-# operario: NO en V1
+# LIST TITLES BY MINERAL
 # =========================================================
 @router.get("/minerales/{mineral_id}/titulos-mineros", response_model=list[TituloMineroListOut])
 async def list_titulos_by_mineral(
     mineral_id: int,
-    include_inactive: bool = False,  # solo admin
+    include_inactive: bool = False,
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    # validar mineral existe
     res = await db.execute(select(Mineral).where(Mineral.id == mineral_id))
     mineral = res.scalar_one_or_none()
     if not mineral:
@@ -188,15 +227,10 @@ async def list_titulos_by_mineral(
         .where(TituloMineral.id_mineral == mineral_id)
     )
 
-    # scope por rol
     if user.rol == UserRole.titular:
         stmt = stmt.where(TituloMinero.id_titular == user.id)
 
-    # visibilidad de inactivos
-    if user.rol == UserRole.admin_gfd:
-        if not include_inactive:
-            stmt = stmt.where(TituloMinero.is_active.is_(True))
-    else:
+    if user.rol != UserRole.admin_gfd or not include_inactive:
         stmt = stmt.where(TituloMinero.is_active.is_(True))
 
     res = await db.execute(stmt.order_by(TituloMinero.id.desc()))

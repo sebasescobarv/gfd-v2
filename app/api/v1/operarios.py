@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select, or_
+from sqlalchemy import select, or_, delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import get_db
@@ -7,6 +7,9 @@ from app.core.deps import get_current_user, require_role
 from app.core.security import hash_password
 from app.models.user import User, UserRole, DocumentType
 from app.models.operario import OperarioProfile
+from app.models.frente_produccion import FrenteProduccion
+from app.models.operario_frente import OperarioFrente
+from app.models.titulo_minero import TituloMinero
 from app.schemas.operario import (
     OperarioCreateByAdmin,
     OperarioCreateByTitular,
@@ -65,6 +68,17 @@ async def admin_create_operario(
             ],
         )
 
+    # Validar que el título principal pertenezca al titular indicado
+    titulo = (
+        await db.execute(
+            select(TituloMinero).where(TituloMinero.id == payload.id_titulo_principal)
+        )
+    ).scalar_one_or_none()
+    if not titulo:
+        raise HTTPException(status_code=404, detail="Título minero no encontrado")
+    if titulo.id_titular != payload.id_titular:
+        raise HTTPException(status_code=403, detail="No autorizado")
+
     # duplicados: email/documento
     stmt = select(User).where(
         or_(
@@ -103,6 +117,34 @@ async def admin_create_operario(
         )
         db.add(profile)
 
+        # -------------------------------
+        # frentes asignados (obligatorio)
+        # -------------------------------
+        frentes = (
+            await db.execute(
+                select(FrenteProduccion).where(
+                    FrenteProduccion.id.in_(payload.ids_frentes)
+                )
+            )
+        ).scalars().all()
+
+        if len(frentes) != len(set(payload.ids_frentes)):
+            raise HTTPException(status_code=404, detail="Uno o más frentes no existen")
+
+        for f in frentes:
+            if not f.is_active:
+                raise HTTPException(status_code=409, detail="Uno o más frentes están inactivos")
+            if f.id_titulo_minero != payload.id_titulo_principal:
+                raise HTTPException(status_code=409, detail="Uno o más frentes no pertenecen al título principal")
+
+        for id_frente in set(payload.ids_frentes):
+            db.add(
+                OperarioFrente(
+                    id_operario=user.id,
+                    id_frente_produccion=id_frente,
+                )
+            )
+
         await db.commit()
         await db.refresh(profile)
         return profile
@@ -138,6 +180,17 @@ async def titular_create_operario(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
+    # Validar que el título principal pertenezca al titular actual
+    titulo = (
+        await db.execute(
+            select(TituloMinero).where(TituloMinero.id == payload.id_titulo_principal)
+        )
+    ).scalar_one_or_none()
+    if not titulo:
+        raise HTTPException(status_code=404, detail="Título minero no encontrado")
+    if titulo.id_titular != current_user.id:
+        raise HTTPException(status_code=403, detail="No autorizado")
+
     # duplicados: email/documento
     stmt = select(User).where(
         or_(
@@ -179,6 +232,34 @@ async def titular_create_operario(
         )
         db.add(profile)
 
+        # -------------------------------
+        # frentes asignados (obligatorio)
+        # -------------------------------
+        frentes = (
+            await db.execute(
+                select(FrenteProduccion).where(
+                    FrenteProduccion.id.in_(payload.ids_frentes)
+                )
+            )
+        ).scalars().all()
+
+        if len(frentes) != len(set(payload.ids_frentes)):
+            raise HTTPException(status_code=404, detail="Uno o más frentes no existen")
+
+        for f in frentes:
+            if not f.is_active:
+                raise HTTPException(status_code=409, detail="Uno o más frentes están inactivos")
+            if f.id_titulo_minero != payload.id_titulo_principal:
+                raise HTTPException(status_code=409, detail="Uno o más frentes no pertenecen al título principal")
+
+        for id_frente in set(payload.ids_frentes):
+            db.add(
+                OperarioFrente(
+                    id_operario=user.id,
+                    id_frente_produccion=id_frente,
+                )
+            )
+
         await db.commit()
         await db.refresh(profile)
         return profile
@@ -207,8 +288,61 @@ async def titular_update_my_operario(
         raise HTTPException(status_code=403, detail="No autorizado")
 
     data = payload.model_dump(exclude_unset=True)
+
+    # si cambia título en el mismo patch, usar el nuevo para validar frentes
+    new_titulo = data.get("id_titulo_principal", profile.id_titulo_principal)
+
+    # Validar que el título (nuevo o actual) pertenezca al titular actual
+    if "id_titulo_principal" in data and data["id_titulo_principal"] is not None:
+        titulo = (
+            await db.execute(
+                select(TituloMinero).where(TituloMinero.id == new_titulo)
+            )
+        ).scalar_one_or_none()
+        if not titulo:
+            raise HTTPException(status_code=404, detail="Título minero no encontrado")
+        if titulo.id_titular != current_user.id:
+            raise HTTPException(status_code=403, detail="No autorizado")
+
+    # actualizar campos simples primero
     for k, v in data.items():
+        if k == "ids_frentes":
+            continue
         setattr(profile, k, v)
+
+    # si vienen frentes, reemplazar asignaciones
+    if "ids_frentes" in data and data["ids_frentes"] is not None:
+        ids_frentes = data["ids_frentes"]
+
+        frentes = (
+            await db.execute(
+                select(FrenteProduccion).where(
+                    FrenteProduccion.id.in_(ids_frentes)
+                )
+            )
+        ).scalars().all()
+
+        if len(frentes) != len(set(ids_frentes)):
+            raise HTTPException(status_code=404, detail="Uno o más frentes no existen")
+
+        for f in frentes:
+            if not f.is_active:
+                raise HTTPException(status_code=409, detail="Uno o más frentes están inactivos")
+            if f.id_titulo_minero != new_titulo:
+                raise HTTPException(status_code=409, detail="Uno o más frentes no pertenecen al título principal")
+
+        # borrar y recrear
+        await db.execute(
+            delete(OperarioFrente).where(OperarioFrente.id_operario == id_usuario)
+        )
+
+        for id_frente in set(ids_frentes):
+            db.add(
+                OperarioFrente(
+                    id_operario=id_usuario,
+                    id_frente_produccion=id_frente,
+                )
+            )
 
     await db.commit()
     await db.refresh(profile)

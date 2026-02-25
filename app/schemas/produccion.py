@@ -5,12 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class ProduccionCreate(BaseModel):
-    id_titulo_minero: int = Field(gt=0)
-    id_frente_produccion: int = Field(gt=0)
     id_turno: int = Field(gt=0)
-    id_mineral: int = Field(gt=0)
-
-    fecha_produccion: datetime
 
     cantidad_bruto: float
     unidad_cantidad_bruto: str = Field(min_length=1, max_length=10)

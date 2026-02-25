@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import select
@@ -15,8 +15,9 @@ from app.models.operario import OperarioProfile
 from app.models.titulo_minero import TituloMinero
 from app.models.frente_produccion import FrenteProduccion
 from app.models.turno import Turno
-from app.models.mineral import Mineral
 from app.models.produccion import Produccion
+from app.models.titulo_mineral import TituloMineral
+from app.models.operario_frente import OperarioFrente
 
 from app.schemas.produccion import (
     ProduccionCreate,
@@ -49,23 +50,57 @@ async def create_produccion(
         raise HTTPException(status_code=403, detail="Operario sin perfil asociado")
 
     # -----------------------------------------------------
-    # 2) Validar título
+    # 2) Título minero resuelto desde operario
     # -----------------------------------------------------
+    if op_profile.id_titulo_principal is None:
+        raise HTTPException(
+            status_code=409,
+            detail="Operario sin título principal asignado",
+        )
+
+    id_titulo_minero = op_profile.id_titulo_principal
+
     titulo = (
         await db.execute(
-            select(TituloMinero).where(TituloMinero.id == data.id_titulo_minero)
+            select(TituloMinero).where(TituloMinero.id == id_titulo_minero)
         )
     ).scalar_one_or_none()
     if not titulo:
         raise HTTPException(status_code=404, detail="Título minero no encontrado")
 
     # -----------------------------------------------------
-    # 3) Validar frente y coherencia con título
+    # 3) Scope: título pertenece al titular del operario
     # -----------------------------------------------------
+    if titulo.id_titular != op_profile.id_titular:
+        raise HTTPException(status_code=403, detail="No autorizado")
+
+    # -----------------------------------------------------
+    # 4) Frente resuelto desde frentes asignados al operario
+    # -----------------------------------------------------
+    frentes_res = await db.execute(
+        select(OperarioFrente.id_frente_produccion).where(
+            OperarioFrente.id_operario == user.id
+        )
+    )
+    frentes_ids = list(frentes_res.scalars().all())
+
+    if len(frentes_ids) == 0:
+        raise HTTPException(
+            status_code=409,
+            detail="Operario sin frentes asignados",
+        )
+    if len(frentes_ids) > 1:
+        raise HTTPException(
+            status_code=409,
+            detail="Operario tiene múltiples frentes asignados; resolución automática pendiente",
+        )
+
+    id_frente_produccion = frentes_ids[0]
+
     frente = (
         await db.execute(
             select(FrenteProduccion).where(
-                FrenteProduccion.id == data.id_frente_produccion
+                FrenteProduccion.id == id_frente_produccion
             )
         )
     ).scalar_one_or_none()
@@ -75,32 +110,14 @@ async def create_produccion(
     if not frente.is_active:
         raise HTTPException(status_code=409, detail="Frente de producción inactivo")
 
-    if frente.id_titulo_minero != data.id_titulo_minero:
+    if frente.id_titulo_minero != id_titulo_minero:
         raise HTTPException(
             status_code=409,
-            detail="El frente no pertenece al título minero indicado",
+            detail="El frente no pertenece al título minero del operario",
         )
 
     # -----------------------------------------------------
-    # 4) Scope: título pertenece al titular del operario
-    # -----------------------------------------------------
-    if titulo.id_titular != op_profile.id_titular:
-        raise HTTPException(status_code=403, detail="No autorizado")
-
-    # -----------------------------------------------------
-    # 5) Si operario tiene título principal, debe coincidir
-    # -----------------------------------------------------
-    if (
-        op_profile.id_titulo_principal is not None
-        and op_profile.id_titulo_principal != data.id_titulo_minero
-    ):
-        raise HTTPException(
-            status_code=409,
-            detail="El operario está asignado a otro título principal",
-        )
-
-    # -----------------------------------------------------
-    # 6) Turno válido
+    # 5) Turno válido
     # -----------------------------------------------------
     if not (
         await db.execute(select(Turno).where(Turno.id == data.id_turno))
@@ -108,28 +125,43 @@ async def create_produccion(
         raise HTTPException(status_code=404, detail="Turno no encontrado")
 
     # -----------------------------------------------------
-    # 7) Mineral válido y activo
+    # 6) Mineral resuelto desde TituloMineral (tabla intermedia)
     # -----------------------------------------------------
-    mineral = (
-        await db.execute(
-            select(Mineral).where(Mineral.id == data.id_mineral)
+    minerales_res = await db.execute(
+        select(TituloMineral.id_mineral).where(
+            TituloMineral.id_titulo_minero == id_titulo_minero
         )
-    ).scalar_one_or_none()
-    if not mineral:
-        raise HTTPException(status_code=404, detail="Mineral no encontrado")
-    if not mineral.is_active:
-        raise HTTPException(status_code=409, detail="Mineral inactivo")
+    )
+    minerales_ids = list(minerales_res.scalars().all())
+
+    if len(minerales_ids) == 0:
+        raise HTTPException(
+            status_code=409,
+            detail="Título minero sin minerales asociados",
+        )
+    if len(minerales_ids) > 1:
+        raise HTTPException(
+            status_code=409,
+            detail="Título minero tiene múltiples minerales asociados; resolución automática pendiente",
+        )
+
+    id_mineral = minerales_ids[0]
+
+    # -----------------------------------------------------
+    # 7) Fecha producción: now() backend
+    # -----------------------------------------------------
+    fecha_produccion = datetime.now(timezone.utc)
 
     # -----------------------------------------------------
     # 8) Crear producción
     # -----------------------------------------------------
     prod = Produccion(
         id_operario=user.id,
-        id_titulo_minero=data.id_titulo_minero,
-        id_frente_produccion=data.id_frente_produccion,
+        id_titulo_minero=id_titulo_minero,
+        id_frente_produccion=id_frente_produccion,
         id_turno=data.id_turno,
-        id_mineral=data.id_mineral,
-        fecha_produccion=data.fecha_produccion,
+        id_mineral=id_mineral,
+        fecha_produccion=fecha_produccion,
         cantidad_bruto=data.cantidad_bruto,
         unidad_cantidad_bruto=data.unidad_cantidad_bruto.strip(),
         cantidad_puro=data.cantidad_puro,
@@ -149,7 +181,7 @@ async def create_produccion(
         entidad_id=prod.id,
         descripcion=(
             f"Creación producción id={prod.id} "
-            f"operario_id={user.id} titulo_id={data.id_titulo_minero}"
+            f"operario_id={user.id} titulo_id={id_titulo_minero}"
         ),
         origen_ip=request.client.host if request.client else None,
     )
