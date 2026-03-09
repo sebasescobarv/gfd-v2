@@ -2,21 +2,34 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { getMeApi, type MeResponse } from "@/features/auth/me.api";
 
 function Card({
   title,
   description,
+  href,
 }: {
   title: string;
   description: string;
+  href?: string;
 }) {
-  return (
-    <div className="rounded-xl border border-neutral-200 bg-white p-4">
+  const content = (
+    <div className="rounded-xl border border-neutral-200 bg-white p-4 hover:bg-neutral-50 transition">
       <h3 className="text-sm font-semibold text-neutral-900">{title}</h3>
       <p className="mt-1 text-sm text-neutral-600">{description}</p>
     </div>
   );
+
+  if (href) {
+    return (
+      <Link href={href} className="block">
+        {content}
+      </Link>
+    );
+  }
+
+  return content;
 }
 
 export default function DashboardPage() {
@@ -68,6 +81,7 @@ export default function DashboardPage() {
             <Card
               title="Títulos mineros"
               description="Visualización y gestión de títulos asignados."
+              href="/dashboard/titulos-mineros"
             />
             <Card
               title="Producción"

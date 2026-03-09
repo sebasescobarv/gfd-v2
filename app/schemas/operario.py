@@ -17,8 +17,8 @@ class OperarioCreateByTitular(BaseModel):
     # --- datos perfil operario ---
     id_titulo_principal: int
 
-    # NUEVO: frentes asignados
-    ids_frentes: list[int] = Field(min_length=1)
+    # frentes asignados: exactamente uno
+    ids_frentes: list[int] = Field(min_length=1, max_length=1)
 
     telefono: str | None = None
     tipo_direccion: str | None = None
@@ -27,7 +27,7 @@ class OperarioCreateByTitular(BaseModel):
 
 class OperarioUpdateByTitular(BaseModel):
     id_titulo_principal: int | None = None
-    ids_frentes: list[int] | None = None
+    ids_frentes: list[int] | None = Field(default=None, min_length=1, max_length=1)
     telefono: str | None = None
     tipo_direccion: str | None = None
     direccion: str | None = None
@@ -51,10 +51,11 @@ class OperarioCreateByAdmin(BaseModel):
     user: OperarioUserCreate
     id_titular: int
     id_titulo_principal: int
+    ids_frentes: list[int] = Field(min_length=1, max_length=1)
 
-    # NUEVO
-    ids_frentes: list[int] = Field(min_length=1)
-
+    telefono: str | None = None
+    tipo_direccion: str | None = None
+    direccion: str | None = None
 
 
 # ---------------- Output ----------------

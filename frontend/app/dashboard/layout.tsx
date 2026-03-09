@@ -9,13 +9,7 @@ import { getToken } from "@/shared/auth/token";
 import { logoutAndRedirect } from "@/shared/auth/logout";
 import { getMeApi, type MeResponse } from "@/features/auth/me.api";
 
-function NavLink({
-  href,
-  label,
-}: {
-  href: string;
-  label: string;
-}) {
+function NavLink({ href, label }: { href: string; label: string }) {
   const pathname = usePathname();
   const active = pathname === href;
 
@@ -71,13 +65,17 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
       base.push({ href: "/admin/frentes-produccion", label: "Frentes de producción" });
     }
 
+    if (me?.rol === "titular") {
+      base.push({ href: "/dashboard/titulos-mineros", label: "Mis títulos mineros" });
+      base.push({ href: "/dashboard/operarios", label: "Operarios" });
+    }
+
     if (me?.rol === "operario") {
       base.push({ href: "/operarios/produccion", label: "Registrar producción" });
     }
 
     return base;
   }, [me?.rol]);
-
 
   return (
     <div className="min-h-screen bg-[#f6f7f9]">

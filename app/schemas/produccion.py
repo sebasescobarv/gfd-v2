@@ -7,10 +7,10 @@ from pydantic import BaseModel, ConfigDict, Field
 class ProduccionCreate(BaseModel):
     id_turno: int = Field(gt=0)
 
-    cantidad_bruto: float
+    cantidad_bruto: float = Field(gt=0)
     unidad_cantidad_bruto: str = Field(min_length=1, max_length=10)
 
-    cantidad_puro: float
+    cantidad_puro: float = Field(ge=0)
     unidad_cantidad_puro: str = Field(min_length=1, max_length=10)
 
     ley_mineral: float | None = None
@@ -68,3 +68,14 @@ class ProduccionListOut(BaseModel):
     unidad_cantidad_bruto: str
     cantidad_puro: float
     unidad_cantidad_puro: str
+
+class ProduccionContextTurnoOut(BaseModel):
+    id: int
+
+
+class ProduccionContextOut(BaseModel):
+    id_operario: int
+    id_titulo_minero: int
+    id_frente_produccion: int
+    id_mineral: int
+    turnos: list[ProduccionContextTurnoOut]

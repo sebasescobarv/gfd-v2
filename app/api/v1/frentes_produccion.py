@@ -33,14 +33,19 @@ async def create_frente_produccion(
     user: User = Depends(require_role(UserRole.admin_gfd)),
 ):
     # validar título existe
-    res = await db.execute(select(TituloMinero).where(TituloMinero.id == data.id_titulo_minero))
+    res = await db.execute(
+        select(TituloMinero).where(TituloMinero.id == data.id_titulo_minero)
+    )
     titulo = res.scalar_one_or_none()
     if not titulo:
         raise HTTPException(status_code=404, detail="Título minero no encontrado")
 
     # coherencia: titular del frente debe coincidir con titular del título
     if titulo.id_titular != data.id_titular:
-        raise HTTPException(status_code=409, detail="id_titular no coincide con el titular del título minero")
+        raise HTTPException(
+            status_code=409,
+            detail="id_titular no coincide con el titular del título minero",
+        )
 
     # Nota: coordenadas (geometry) se setea por trigger en DB a partir de lat/lng
     frente = FrenteProduccion(
@@ -133,6 +138,46 @@ async def list_frentes_produccion(
 
 
 # =========================================================
+# LIST MINE (solo titular)
+# ruta explícita para frontend titular
+# =========================================================
+@router.get("/mine", response_model=list[FrenteProduccionListOut])
+async def list_my_frentes_produccion(
+    id_titulo_minero: int | None = None,
+    include_inactive: bool = False,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_role(UserRole.titular)),
+):
+    stmt = select(
+        FrenteProduccion.id,
+        FrenteProduccion.id_titulo_minero,
+        FrenteProduccion.nombre,
+        FrenteProduccion.lat,
+        FrenteProduccion.lng,
+    ).where(FrenteProduccion.id_titular == user.id)
+
+    if not include_inactive:
+        stmt = stmt.where(FrenteProduccion.is_active.is_(True))
+
+    if id_titulo_minero is not None:
+        stmt = stmt.where(FrenteProduccion.id_titulo_minero == id_titulo_minero)
+
+    res = await db.execute(stmt.order_by(FrenteProduccion.id.desc()))
+    rows = res.all()
+
+    return [
+        FrenteProduccionListOut(
+            id=row.id,
+            id_titulo_minero=row.id_titulo_minero,
+            nombre=row.nombre,
+            lat=row.lat,
+            lng=row.lng,
+        )
+        for row in rows
+    ]
+
+
+# =========================================================
 # DETAIL
 # admin: cualquiera
 # titular: solo su ámbito
@@ -144,10 +189,14 @@ async def get_frente_produccion(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    res = await db.execute(select(FrenteProduccion).where(FrenteProduccion.id == frente_id))
+    res = await db.execute(
+        select(FrenteProduccion).where(FrenteProduccion.id == frente_id)
+    )
     frente = res.scalar_one_or_none()
     if not frente:
-        raise HTTPException(status_code=404, detail="Frente de producción no encontrado")
+        raise HTTPException(
+            status_code=404, detail="Frente de producción no encontrado"
+        )
 
     if user.rol == UserRole.titular and frente.id_titular != user.id:
         raise HTTPException(status_code=403, detail="No autorizado")
@@ -180,10 +229,14 @@ async def update_frente_produccion(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_role(UserRole.admin_gfd)),
 ):
-    res = await db.execute(select(FrenteProduccion).where(FrenteProduccion.id == frente_id))
+    res = await db.execute(
+        select(FrenteProduccion).where(FrenteProduccion.id == frente_id)
+    )
     frente = res.scalar_one_or_none()
     if not frente:
-        raise HTTPException(status_code=404, detail="Frente de producción no encontrado")
+        raise HTTPException(
+            status_code=404, detail="Frente de producción no encontrado"
+        )
 
     payload = data.model_dump(exclude_unset=True)
 
@@ -191,19 +244,28 @@ async def update_frente_produccion(
         frente.nombre = payload["nombre"].strip()
 
     if "tipo_frente" in payload:
-        frente.tipo_frente = payload["tipo_frente"].strip() if payload["tipo_frente"] else None
+        frente.tipo_frente = (
+            payload["tipo_frente"].strip() if payload["tipo_frente"] else None
+        )
 
     # actualizar coordenadas solo si vienen ambos (lat y lng)
     if ("lat" in payload) ^ ("lng" in payload):
-        raise HTTPException(status_code=422, detail="Debe enviar lat y lng juntos para actualizar coordenadas")
+        raise HTTPException(
+            status_code=422,
+            detail="Debe enviar lat y lng juntos para actualizar coordenadas",
+        )
 
-    if "lat" in payload and "lng" in payload and payload["lat"] is not None and payload["lng"] is not None:
+    if (
+        "lat" in payload
+        and "lng" in payload
+        and payload["lat"] is not None
+        and payload["lng"] is not None
+    ):
         # Nota: el trigger en DB recalcula FrenteProduccion.coordenadas
         frente.lat = payload["lat"]
         frente.lng = payload["lng"]
 
-    # updated_at: lo seteamos desde app para cambios no-geo (nombre/tipo/is_active)
-    # (si solo cambia lat/lng, el trigger también lo actualiza, pero esto no estorba)
+    # updated_at: lo seteamos desde app para cambios no-geo
     frente.updated_at = datetime.utcnow()
 
     await audit(
@@ -244,10 +306,14 @@ async def deactivate_frente_produccion(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_role(UserRole.admin_gfd)),
 ):
-    res = await db.execute(select(FrenteProduccion).where(FrenteProduccion.id == frente_id))
+    res = await db.execute(
+        select(FrenteProduccion).where(FrenteProduccion.id == frente_id)
+    )
     frente = res.scalar_one_or_none()
     if not frente:
-        raise HTTPException(status_code=404, detail="Frente de producción no encontrado")
+        raise HTTPException(
+            status_code=404, detail="Frente de producción no encontrado"
+        )
 
     frente.is_active = False
     frente.updated_at = datetime.utcnow()
