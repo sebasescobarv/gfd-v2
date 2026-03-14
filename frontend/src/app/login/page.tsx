@@ -7,7 +7,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { loginApi } from "@/features/auth/api";
 
 const schema = z.object({
-  username: z.string().min(1, "Usuario requerido"),
+  email: z.string().min(1, "Email requerido"),
   password: z.string().min(1, "Contraseña requerida"),
 });
 
@@ -23,7 +23,7 @@ export default function LoginPage() {
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: { username: "", password: "" },
+    defaultValues: { email: "", password: "" },
   });
 
   async function onSubmit(values: FormValues) {
@@ -42,15 +42,25 @@ export default function LoginPage() {
     <main style={{ padding: 24, maxWidth: 520 }}>
       <h1 style={{ fontSize: 24, fontWeight: 700 }}>Login GFD</h1>
 
-      <form onSubmit={handleSubmit(onSubmit)} style={{ marginTop: 16, display: "grid", gap: 12 }}>
+      <form
+        onSubmit={handleSubmit(onSubmit)}
+        style={{ marginTop: 16, display: "grid", gap: 12 }}
+      >
         <label>
-          Usuario
+          Email
           <input
-            {...register("username")}
-            style={{ width: "100%", padding: 10, border: "1px solid #ccc", borderRadius: 8 }}
+            {...register("email")}
+            style={{
+              width: "100%",
+              padding: 10,
+              border: "1px solid #ccc",
+              borderRadius: 8,
+            }}
           />
-          {errors.username && (
-            <div style={{ color: "crimson", marginTop: 4 }}>{errors.username.message}</div>
+          {errors.email && (
+            <div style={{ color: "crimson", marginTop: 4 }}>
+              {errors.email.message}
+            </div>
           )}
         </label>
 
@@ -59,10 +69,17 @@ export default function LoginPage() {
           <input
             type="password"
             {...register("password")}
-            style={{ width: "100%", padding: 10, border: "1px solid #ccc", borderRadius: 8 }}
+            style={{
+              width: "100%",
+              padding: 10,
+              border: "1px solid #ccc",
+              borderRadius: 8,
+            }}
           />
           {errors.password && (
-            <div style={{ color: "crimson", marginTop: 4 }}>{errors.password.message}</div>
+            <div style={{ color: "crimson", marginTop: 4 }}>
+              {errors.password.message}
+            </div>
           )}
         </label>
 
@@ -85,14 +102,30 @@ export default function LoginPage() {
       {result && (
         <>
           <h2 style={{ marginTop: 20 }}>Respuesta OK</h2>
-          <pre style={{ background: "#f6f6f6", padding: 12, borderRadius: 10 }}>{result}</pre>
+          <pre
+            style={{
+              background: "#f6f6f6",
+              padding: 12,
+              borderRadius: 10,
+            }}
+          >
+            {result}
+          </pre>
         </>
       )}
 
       {errorMsg && (
         <>
           <h2 style={{ marginTop: 20, color: "crimson" }}>Error</h2>
-          <pre style={{ background: "#fff0f0", padding: 12, borderRadius: 10 }}>{errorMsg}</pre>
+          <pre
+            style={{
+              background: "#fff0f0",
+              padding: 12,
+              borderRadius: 10,
+            }}
+          >
+            {errorMsg}
+          </pre>
         </>
       )}
     </main>

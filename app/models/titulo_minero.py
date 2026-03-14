@@ -38,11 +38,16 @@ class TituloMinero(Base):
 
     # Datos principales
     operador: Mapped[str | None] = mapped_column(String(100), nullable=True)
-    tipo_operador: Mapped[str | None] = mapped_column(String(20), nullable=True)  # natural/juridica
+    tipo_operador: Mapped[str | None] = mapped_column(String(20), nullable=True)
     tipo_documento_operador: Mapped[str | None] = mapped_column(String(20), nullable=True)
     numero_documento_operador: Mapped[str | None] = mapped_column(String(30), nullable=True)
 
+    # Identificación del título
     placa_mina: Mapped[str] = mapped_column(String(50), nullable=False, unique=True, index=True)
+
+    # NUEVO: nombre operativo del proyecto
+    nombre_proyecto: Mapped[str | None] = mapped_column(String(150), nullable=True)
+
     etapa_actual: Mapped[str | None] = mapped_column(String(50), nullable=True)
 
     departamento: Mapped[str | None] = mapped_column(String(50), nullable=True)
@@ -57,12 +62,14 @@ class TituloMinero(Base):
     reservas_minerales: Mapped[float | None] = mapped_column(Numeric, nullable=True)
 
     tipo_mina: Mapped[str | None] = mapped_column(String(100), nullable=True)
-    tipo_explotacion: Mapped[str | None] = mapped_column(String(20), nullable=True)  # cielo_abierto/subterraneo/mixto
+    tipo_explotacion: Mapped[str | None] = mapped_column(String(20), nullable=True)
     vida_util: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     fecha_expiracion: Mapped[date | None] = mapped_column(Date, nullable=True)
 
-    licencia_ambiental: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
+    licencia_ambiental: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=text("false")
+    )
     autoridad_ambiental: Mapped[str | None] = mapped_column(String(50), nullable=True)
     resolucion_licencia_ambiental: Mapped[str | None] = mapped_column(String(100), nullable=True)
     ruta_pdf_licencia_ambiental: Mapped[str | None] = mapped_column(String(255), nullable=True)
@@ -73,19 +80,27 @@ class TituloMinero(Base):
 
     tipo_yacimiento: Mapped[str | None] = mapped_column(String(50), nullable=True)
 
-    pto: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
+    pto: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=text("false")
+    )
     resolucion_aprobado_anm: Mapped[str | None] = mapped_column(String(100), nullable=True)
     ruta_pdf_pto: Mapped[str | None] = mapped_column(String(255), nullable=True)
 
-    estado_titulo: Mapped[str | None] = mapped_column(String(20), nullable=True)  # vigente/suspendido/cancelado/vencido
+    estado_titulo: Mapped[str | None] = mapped_column(String(20), nullable=True)
 
     observaciones: Mapped[str | None] = mapped_column(Text, nullable=True)
 
-    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"))
+    is_active: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=text("true")
+    )
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
         server_default=text("now()"),
     )
-    updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    updated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )

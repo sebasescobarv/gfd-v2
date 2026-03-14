@@ -14,6 +14,7 @@ from app.models.user import User, UserRole
 from app.models.operario import OperarioProfile
 from app.models.titulo_minero import TituloMinero
 from app.models.frente_produccion import FrenteProduccion
+from app.models.mineral import Mineral
 from app.models.turno import Turno
 from app.models.produccion import Produccion
 from app.models.titulo_mineral import TituloMineral
@@ -193,25 +194,62 @@ async def list_produccion(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    stmt = select(Produccion)
+    stmt = (
+        select(
+            Produccion,
+            User.nombre1,
+            User.apellido1,
+            TituloMinero.placa_mina,
+            TituloMinero.nombre_proyecto,
+            FrenteProduccion.nombre,
+            Turno.tipo,
+            Mineral.nombre,
+        )
+        .join(User, User.id == Produccion.id_operario)
+        .join(TituloMinero, TituloMinero.id == Produccion.id_titulo_minero)
+        .join(FrenteProduccion, FrenteProduccion.id == Produccion.id_frente_produccion)
+        .join(Turno, Turno.id == Produccion.id_turno)
+        .join(Mineral, Mineral.id == Produccion.id_mineral)
+    )
 
     if user.rol == UserRole.admin_gfd:
         pass
     elif user.rol == UserRole.operario:
         stmt = stmt.where(Produccion.id_operario == user.id)
     elif user.rol == UserRole.titular:
-        stmt = (
-            stmt.join(
-                TituloMinero,
-                TituloMinero.id == Produccion.id_titulo_minero,
-            )
-            .where(TituloMinero.id_titular == user.id)
-        )
+        stmt = stmt.where(TituloMinero.id_titular == user.id)
     else:
         raise HTTPException(status_code=403, detail="No autorizado")
 
     res = await db.execute(stmt.order_by(Produccion.id.desc()))
-    return res.scalars().all()
+    rows = res.all()
+
+    result = []
+
+    for prod, nombre1, apellido1, placa, nombre_proyecto, frente, turno, mineral in rows:
+        result.append(
+            {
+                "id": prod.id,
+                "id_operario": prod.id_operario,
+                "operario_nombre": f"{nombre1} {apellido1}",
+                "id_titulo_minero": prod.id_titulo_minero,
+                "titulo_nombre": nombre_proyecto if nombre_proyecto else placa,
+                "titulo_placa": placa,
+                "id_frente_produccion": prod.id_frente_produccion,
+                "frente_nombre": frente,
+                "id_turno": prod.id_turno,
+                "turno_nombre": turno,
+                "id_mineral": prod.id_mineral,
+                "mineral_nombre": mineral,
+                "fecha_produccion": prod.fecha_produccion,
+                "cantidad_bruto": prod.cantidad_bruto,
+                "unidad_cantidad_bruto": prod.unidad_cantidad_bruto,
+                "cantidad_puro": prod.cantidad_puro,
+                "unidad_cantidad_puro": prod.unidad_cantidad_puro,
+            }
+        )
+
+    return result
 
 
 # =========================================================

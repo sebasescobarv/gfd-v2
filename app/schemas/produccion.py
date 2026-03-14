@@ -22,10 +22,14 @@ class ProduccionUpdate(BaseModel):
     fecha_produccion: datetime | None = None
 
     cantidad_bruto: float | None = None
-    unidad_cantidad_bruto: str | None = Field(default=None, min_length=1, max_length=10)
+    unidad_cantidad_bruto: str | None = Field(
+        default=None, min_length=1, max_length=10
+    )
 
     cantidad_puro: float | None = None
-    unidad_cantidad_puro: str | None = Field(default=None, min_length=1, max_length=10)
+    unidad_cantidad_puro: str | None = Field(
+        default=None, min_length=1, max_length=10
+    )
 
     ley_mineral: float | None = None
     observaciones: str | None = Field(default=None, max_length=255)
@@ -58,16 +62,29 @@ class ProduccionOut(BaseModel):
 
 class ProduccionListOut(BaseModel):
     id: int
+
     id_operario: int
+    operario_nombre: str
+
     id_titulo_minero: int
+    titulo_nombre: str
+    titulo_placa: str
+
     id_frente_produccion: int
+    frente_nombre: str
+
     id_turno: int
+    turno_nombre: str
+
     id_mineral: int
+    mineral_nombre: str
+
     fecha_produccion: datetime
     cantidad_bruto: float
     unidad_cantidad_bruto: str
     cantidad_puro: float
     unidad_cantidad_puro: str
+
 
 class ProduccionContextTurnoOut(BaseModel):
     id: int
