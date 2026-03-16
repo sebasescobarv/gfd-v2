@@ -64,12 +64,14 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
       base.push({ href: "/admin/minerales", label: "Minerales" });
       base.push({ href: "/admin/frentes-produccion", label: "Frentes de producción" });
       base.push({ href: "/admin/produccion", label: "Producción" });
+      base.push({ href: "/admin/geovisor", label: "Geovisor" });
     }
 
     if (me?.rol === "titular") {
       base.push({ href: "/dashboard/titulos-mineros", label: "Mis títulos mineros" });
       base.push({ href: "/dashboard/operarios", label: "Operarios" });
       base.push({ href: "/dashboard/produccion", label: "Producción" });
+      base.push({ href: "/dashboard/geovisor", label: "Geovisor" });
     }
 
     if (me?.rol === "operario") {

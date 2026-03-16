@@ -221,7 +221,7 @@ async def list_produccion(
     else:
         raise HTTPException(status_code=403, detail="No autorizado")
 
-    res = await db.execute(stmt.order_by(Produccion.id.desc()))
+    res = await db.execute(stmt.order_by(Produccion.id.desc()).distinct())    
     rows = res.all()
 
     result = []

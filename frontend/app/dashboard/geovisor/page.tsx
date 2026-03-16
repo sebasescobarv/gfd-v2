@@ -1,0 +1,49 @@
+"use client";
+
+import dynamic from "next/dynamic";
+import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { getToken } from "@/shared/auth/token";
+import { getTitulosMinerosMap } from "@/features/geovisor/api/getTitulosMinerosMap";
+
+const MapView = dynamic(() => import("@/features/geovisor/components/MapView"), {
+  ssr: false,
+});
+
+export default function DashboardGeovisorPage() {
+  const [token, setToken] = useState<string | null | undefined>(undefined);
+
+  useEffect(() => {
+    setToken(getToken());
+  }, []);
+
+  const titulosQuery = useQuery({
+    queryKey: ["titulos-mineros-map", "dashboard"],
+    enabled: !!token,
+    queryFn: async () => getTitulosMinerosMap(token!),
+  });
+
+  return (
+    <div className="p-6">
+      <h1 className="text-2xl font-semibold text-neutral-900">Geovisor</h1>
+
+      <p className="mt-2 text-sm text-neutral-600">
+        Vista de mapa de títulos mineros y su producción.
+      </p>
+
+      <div className="mt-6">
+        {titulosQuery.isLoading && (
+          <div className="text-sm text-neutral-600">Cargando títulos...</div>
+        )}
+
+        {titulosQuery.isError && (
+          <div className="text-sm text-red-600">
+            Error cargando títulos mineros.
+          </div>
+        )}
+
+        {titulosQuery.data && <MapView items={titulosQuery.data} />}
+      </div>
+    </div>
+  );
+}
