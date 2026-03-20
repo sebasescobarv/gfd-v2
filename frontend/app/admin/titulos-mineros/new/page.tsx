@@ -43,8 +43,8 @@ const zIntNullIfEmpty = () =>
 const formSchema = z.object({
   id_titular: z.coerce.number().int().positive(),
   placa_mina: z.string().min(1, "La placa mina es requerida"),
+  nombre_proyecto: zNullIfEmpty(z.string().nullable()).optional(),
 
-  // opcionales (según OpenAPI)
   operador: zNullIfEmpty(z.string().nullable()).optional(),
   tipo_operador: zNullIfEmpty(z.string().nullable()).optional(),
   tipo_documento_operador: zNullIfEmpty(z.string().nullable()).optional(),
@@ -84,7 +84,8 @@ const formSchema = z.object({
   is_active: z.boolean().optional().nullable(),
 });
 
-type FormValues = z.infer<typeof formSchema>;
+type FormValues = z.output<typeof formSchema>;
+type FormInputValues = z.input<typeof formSchema>;
 
 export default function AdminTitulosMinerosNewPage() {
   const router = useRouter();
@@ -108,12 +109,40 @@ export default function AdminTitulosMinerosNewPage() {
     handleSubmit,
     setError,
     formState: { errors, isSubmitting },
-  } = useForm({  
+  } = useForm<FormInputValues, any, FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
-      is_active: true,
+      id_titular: undefined,
+      placa_mina: "",
+      nombre_proyecto: "",
+      operador: "",
+      tipo_operador: "",
+      tipo_documento_operador: "",
+      numero_documento_operador: "",
+      etapa_actual: "",
+      departamento: "",
+      municipio: "",
+      lat: null,
+      lng: null,
+      reservas_minerales: null,
+      vida_util: null,
+      inversion_global: null,
+      inversion_ejecutada: null,
+      empleados: null,
+      tipo_mina: "",
+      tipo_explotacion: "",
+      tipo_yacimiento: "",
+      fecha_expiracion: "",
       licencia_ambiental: null,
+      autoridad_ambiental: "",
+      resolucion_licencia_ambiental: "",
+      ruta_pdf_licencia_ambiental: "",
       pto: null,
+      resolucion_aprobado_anm: "",
+      ruta_pdf_pto: "",
+      estado_titulo: "",
+      observaciones: "",
+      is_active: true,
     },
   });
 
@@ -121,10 +150,10 @@ export default function AdminTitulosMinerosNewPage() {
     mutationFn: async (values: FormValues) => {
       setFormError(null);
 
-      // Enviar SOLO lo que define OpenAPI (TituloMineroCreate)
       const payload = {
         id_titular: values.id_titular,
         placa_mina: values.placa_mina,
+        nombre_proyecto: values.nombre_proyecto ?? null,
 
         operador: values.operador ?? null,
         tipo_operador: values.tipo_operador ?? null,
@@ -147,7 +176,8 @@ export default function AdminTitulosMinerosNewPage() {
 
         licencia_ambiental: values.licencia_ambiental ?? null,
         autoridad_ambiental: values.autoridad_ambiental ?? null,
-        resolucion_licencia_ambiental: values.resolucion_licencia_ambiental ?? null,
+        resolucion_licencia_ambiental:
+          values.resolucion_licencia_ambiental ?? null,
         ruta_pdf_licencia_ambiental: values.ruta_pdf_licencia_ambiental ?? null,
 
         inversion_global: values.inversion_global ?? null,
@@ -180,7 +210,6 @@ export default function AdminTitulosMinerosNewPage() {
       if (err.kind === "Validation") {
         for (const [field, msgs] of Object.entries(err.fieldErrors ?? {})) {
           const message = Array.isArray(msgs) ? msgs[0] : String(msgs);
-          // mapeo directo por nombre de campo
           setError(field as any, { type: "server", message });
         }
         return;
@@ -241,7 +270,7 @@ export default function AdminTitulosMinerosNewPage() {
               defaultValue=""
             >
               <option value="" disabled>
-                {usersQuery.isLoading ? "Cargando titulares…" : "Selecciona un titular"}
+                Selecciona un titular
               </option>
               {titulares.map((u) => (
                 <option key={u.id} value={u.id}>
@@ -250,7 +279,9 @@ export default function AdminTitulosMinerosNewPage() {
               ))}
             </select>
             {errors.id_titular?.message ? (
-              <p className="mt-1 text-xs text-red-700">{errors.id_titular.message}</p>
+              <p className="mt-1 text-xs text-red-700">
+                {errors.id_titular.message as string}
+              </p>
             ) : null}
           </div>
 
@@ -264,7 +295,25 @@ export default function AdminTitulosMinerosNewPage() {
               placeholder="Ej: ABC-123"
             />
             {errors.placa_mina?.message ? (
-              <p className="mt-1 text-xs text-red-700">{errors.placa_mina.message}</p>
+              <p className="mt-1 text-xs text-red-700">
+                {errors.placa_mina.message as string}
+              </p>
+            ) : null}
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-[#2b313d]">
+              Nombre de la mina
+            </label>
+            <input
+              className="mt-1 w-full rounded-lg border border-black/10 bg-white px-3 py-2 text-sm text-[#2b313d] focus:outline-none focus:ring-2 focus:ring-emerald-200"
+              {...register("nombre_proyecto")}
+              placeholder="Ej: Mina La Esperanza"
+            />
+            {errors.nombre_proyecto?.message ? (
+              <p className="mt-1 text-xs text-red-700">
+                {errors.nombre_proyecto.message as string}
+              </p>
             ) : null}
           </div>
 
@@ -278,7 +327,9 @@ export default function AdminTitulosMinerosNewPage() {
               placeholder="Ej: Antioquia"
             />
             {errors.departamento?.message ? (
-              <p className="mt-1 text-xs text-red-700">{errors.departamento.message}</p>
+              <p className="mt-1 text-xs text-red-700">
+                {errors.departamento.message as string}
+              </p>
             ) : null}
           </div>
 
@@ -292,14 +343,18 @@ export default function AdminTitulosMinerosNewPage() {
               placeholder="Ej: Segovia"
             />
             {errors.municipio?.message ? (
-              <p className="mt-1 text-xs text-red-700">{errors.municipio.message}</p>
+              <p className="mt-1 text-xs text-red-700">
+                {errors.municipio.message as string}
+              </p>
             ) : null}
           </div>
         </div>
 
         <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2">
           <div>
-            <label className="block text-sm font-medium text-[#2b313d]">Lat</label>
+            <label className="block text-sm font-medium text-[#2b313d]">
+              Lat
+            </label>
             <input
               type="number"
               step="any"
@@ -308,12 +363,16 @@ export default function AdminTitulosMinerosNewPage() {
               placeholder="Ej: 6.12345"
             />
             {errors.lat?.message ? (
-              <p className="mt-1 text-xs text-red-700">{errors.lat.message}</p>
+              <p className="mt-1 text-xs text-red-700">
+                {errors.lat.message as string}
+              </p>
             ) : null}
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-[#2b313d]">Lng</label>
+            <label className="block text-sm font-medium text-[#2b313d]">
+              Lng
+            </label>
             <input
               type="number"
               step="any"
@@ -322,7 +381,9 @@ export default function AdminTitulosMinerosNewPage() {
               placeholder="Ej: -74.12345"
             />
             {errors.lng?.message ? (
-              <p className="mt-1 text-xs text-red-700">{errors.lng.message}</p>
+              <p className="mt-1 text-xs text-red-700">
+                {errors.lng.message as string}
+              </p>
             ) : null}
           </div>
         </div>

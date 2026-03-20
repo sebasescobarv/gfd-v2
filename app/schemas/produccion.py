@@ -96,3 +96,32 @@ class ProduccionContextOut(BaseModel):
     id_frente_produccion: int
     id_mineral: int
     turnos: list[ProduccionContextTurnoOut]
+
+class ProduccionResumenTituloOut(BaseModel):
+    id_titulo_minero: int
+    total_registros: int
+
+    total_bruto: float
+    unidad_bruto: str | None
+
+    total_puro: float
+    unidad_puro: str | None
+
+    primera_fecha: datetime | None
+    ultima_fecha: datetime | None
+
+class ProduccionDashboardTituloOut(BaseModel):
+    id_titulo_minero: int
+
+    total_registros: int
+    total_bruto: float
+    unidad_bruto: str | None
+
+    total_puro: float
+    unidad_puro: str | None
+
+    ley_promedio: float | None
+    total_frentes_activos: int
+
+    primera_fecha: datetime | None
+    ultima_fecha: datetime | None

@@ -31,7 +31,10 @@ export default function LoginPage() {
     setErrorMsg("");
 
     try {
-      const res = await loginApi(values);
+      const res = await loginApi({
+        email: values.username,
+        password: values.password,
+      });
       setResult(JSON.stringify(res, null, 2));
     } catch (err: any) {
       setErrorMsg(JSON.stringify(err, null, 2));

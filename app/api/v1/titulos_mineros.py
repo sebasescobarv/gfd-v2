@@ -28,7 +28,6 @@ async def create_titulo_minero(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_role(UserRole.admin_gfd)),
 ):
-    # placa única
     res = await db.execute(
         select(TituloMinero).where(TituloMinero.placa_mina == data.placa_mina)
     )
@@ -39,6 +38,7 @@ async def create_titulo_minero(
         id_admin_creador=user.id,
         id_titular=data.id_titular,
         placa_mina=data.placa_mina,
+        nombre_proyecto=data.nombre_proyecto,
         departamento=data.departamento,
         municipio=data.municipio,
         coordenadas=func.ST_SetSRID(
@@ -60,8 +60,6 @@ async def create_titulo_minero(
         origen_ip=get_origen_ip(request),
     )
 
-
-    # 🔑 volver a leer con ST_X / ST_Y
     stmt = select(
         TituloMinero,
         func.ST_Y(TituloMinero.coordenadas).label("lat"),
@@ -80,6 +78,7 @@ async def create_titulo_minero(
         tipo_documento_operador=row.TituloMinero.tipo_documento_operador,
         numero_documento_operador=row.TituloMinero.numero_documento_operador,
         placa_mina=row.TituloMinero.placa_mina,
+        nombre_proyecto=row.TituloMinero.nombre_proyecto,
         etapa_actual=row.TituloMinero.etapa_actual,
         departamento=row.TituloMinero.departamento,
         municipio=row.TituloMinero.municipio,
@@ -122,6 +121,7 @@ async def list_titulos_mineros(
     stmt = select(
         TituloMinero.id,
         TituloMinero.placa_mina,
+        TituloMinero.nombre_proyecto,
         TituloMinero.departamento,
         TituloMinero.municipio,
         func.ST_Y(TituloMinero.coordenadas).label("lat"),
@@ -145,6 +145,7 @@ async def list_titulos_mineros(
         TituloMineroListOut(
             id=row.id,
             placa_mina=row.placa_mina,
+            nombre_proyecto=row.nombre_proyecto,
             departamento=row.departamento,
             municipio=row.municipio,
             lat=row.lat,
@@ -190,6 +191,7 @@ async def get_titulo_minero(
         tipo_documento_operador=titulo.tipo_documento_operador,
         numero_documento_operador=titulo.numero_documento_operador,
         placa_mina=titulo.placa_mina,
+        nombre_proyecto=titulo.nombre_proyecto,
         etapa_actual=titulo.etapa_actual,
         departamento=titulo.departamento,
         municipio=titulo.municipio,
@@ -217,4 +219,3 @@ async def get_titulo_minero(
         created_at=titulo.created_at,
         updated_at=titulo.updated_at,
     )
-

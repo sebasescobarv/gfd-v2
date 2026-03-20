@@ -14,6 +14,7 @@ class TituloMineroBase(BaseModel):
     numero_documento_operador: Optional[str] = None
 
     placa_mina: Optional[str] = None
+    nombre_proyecto: Optional[str] = None
     etapa_actual: Optional[str] = None
 
     departamento: Optional[str] = None
@@ -83,6 +84,7 @@ class TituloMineroOut(BaseModel):
     numero_documento_operador: Optional[str]
 
     placa_mina: str
+    nombre_proyecto: Optional[str]
     etapa_actual: Optional[str]
 
     departamento: Optional[str]
@@ -133,6 +135,7 @@ class TituloMineroListOut(BaseModel):
 
     id: int
     placa_mina: str
+    nombre_proyecto: str | None
     departamento: str | None
     municipio: str | None
     lat: float | None

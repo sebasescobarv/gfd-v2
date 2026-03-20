@@ -9,6 +9,7 @@ import { getToken } from "@/shared/auth/token";
 type TituloMineroListOut = {
   id: number;
   placa_mina: string;
+  nombre_proyecto: string | null;
   departamento: string | null;
   municipio: string | null;
   lat: number | null;
@@ -86,7 +87,7 @@ export default function AdminTitulosMinerosPage() {
       const matchesQuery =
         queryText.length === 0
           ? true
-          : `${t.id} ${t.placa_mina} ${t.departamento ?? ""} ${t.municipio ?? ""}`
+          : `${t.id} ${t.placa_mina} ${t.nombre_proyecto ?? ""} ${t.departamento ?? ""} ${t.municipio ?? ""}`
               .toLowerCase()
               .includes(queryText);
 
@@ -96,7 +97,9 @@ export default function AdminTitulosMinerosPage() {
           : (t.departamento ?? "") === departamentoFilter;
 
       const matchesMun =
-        municipioFilter === "all" ? true : (t.municipio ?? "") === municipioFilter;
+        municipioFilter === "all"
+          ? true
+          : (t.municipio ?? "") === municipioFilter;
 
       return matchesQuery && matchesDept && matchesMun;
     });
@@ -187,13 +190,13 @@ export default function AdminTitulosMinerosPage() {
         <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
           <div className="md:col-span-2">
             <label className="block text-xs font-medium text-neutral-600">
-              Buscar (id, placa, departamento o municipio)
+              Buscar (id, placa, nombre, departamento o municipio)
             </label>
             <input
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="Ej: 12, ABC-123, Antioquia, Segovia..."
-              className="mt-1 w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-emerald-200"
+              placeholder="Ej: 12, ABC-123, Mina Esperanza..."
+              className="mt-1 w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm"
             />
           </div>
 
@@ -204,7 +207,7 @@ export default function AdminTitulosMinerosPage() {
             <select
               value={departamentoFilter}
               onChange={(e) => setDepartamentoFilter(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 focus:outline-none focus:ring-2 focus:ring-emerald-200"
+              className="mt-1 w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm"
             >
               <option value="all">Todos</option>
               {departamentoOptions.map((d) => (
@@ -222,7 +225,7 @@ export default function AdminTitulosMinerosPage() {
             <select
               value={municipioFilter}
               onChange={(e) => setMunicipioFilter(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 focus:outline-none focus:ring-2 focus:ring-emerald-200"
+              className="mt-1 w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm"
             >
               <option value="all">Todos</option>
               {municipioOptions.map((m) => (
@@ -233,116 +236,76 @@ export default function AdminTitulosMinerosPage() {
             </select>
           </div>
         </div>
-
-        <div className="mt-3 flex items-center gap-3">
-          <label className="inline-flex items-center gap-2 text-sm text-neutral-700">
-            <input
-              type="checkbox"
-              className="h-4 w-4 accent-emerald-600"
-              checked={includeInactive}
-              onChange={(e) => setIncludeInactive(e.target.checked)}
-            />
-            Incluir inactivos
-          </label>
-
-          <button
-            type="button"
-            className="ml-auto rounded-lg px-3 py-2 text-sm font-medium border border-neutral-300 bg-white text-neutral-900 hover:bg-neutral-50"
-            onClick={() => query.refetch()}
-          >
-            Actualizar
-          </button>
-        </div>
       </div>
 
       <div className="mt-6">
-        {query.isLoading && (
-          <p className="text-sm text-neutral-600">Cargando títulos...</p>
-        )}
-
-        {error && (
-          <div className="rounded-xl border border-red-200 bg-red-50 p-4">
-            <p className="text-sm font-medium text-red-800">
-              Error cargando títulos
-            </p>
-            <p className="mt-1 text-sm text-red-700">
-              {error.kind === "Network"
-                ? error.message
-                : error.kind === "Validation"
-                ? "Error de validación al consultar el endpoint."
-                : `Error HTTP ${error.status}`}
-            </p>
-          </div>
-        )}
-
-        {query.data && !error && (
+        {query.data && (
           <div className="rounded-xl border border-neutral-200 bg-white overflow-hidden">
-            <div className="flex items-center justify-between px-4 py-3 border-b border-neutral-200 bg-neutral-50">
-              <div className="text-sm text-neutral-700">
-                Total:{" "}
-                <span className="font-semibold text-neutral-900">
-                  {filteredAndSorted.length}
-                </span>
-              </div>
+            <div className="px-4 py-3 border-b bg-neutral-50 text-sm">
+              Total: <b>{filteredAndSorted.length}</b>
             </div>
 
             <div className="overflow-x-auto">
               <table className="min-w-full text-sm">
-                <thead className="text-xs uppercase tracking-wide text-neutral-500 bg-white">
+                <thead className="text-xs uppercase text-neutral-500 bg-white">
                   <tr>
-                    <th className="text-left font-semibold px-4 py-3">
+                    <th className="px-4 py-3 text-left">
                       <ThButton k="id">ID</ThButton>
                     </th>
-                    <th className="text-left font-semibold px-4 py-3">
+                    <th className="px-4 py-3 text-left">
                       <ThButton k="placa">Placa mina</ThButton>
                     </th>
-                    <th className="text-left font-semibold px-4 py-3">
+                    <th className="px-4 py-3 text-left">Nombre mina</th>
+                    <th className="px-4 py-3 text-left">
                       <ThButton k="departamento">Departamento</ThButton>
                     </th>
-                    <th className="text-left font-semibold px-4 py-3">
+                    <th className="px-4 py-3 text-left">
                       <ThButton k="municipio">Municipio</ThButton>
                     </th>
-                    <th className="text-left font-semibold px-4 py-3">Lat</th>
-                    <th className="text-left font-semibold px-4 py-3">Lng</th>
-                    <th className="text-right font-semibold px-4 py-3">Acción</th>
+                    <th className="px-4 py-3 text-left">Lat</th>
+                    <th className="px-4 py-3 text-left">Lng</th>
+                    <th className="px-4 py-3 text-right">Acción</th>
                   </tr>
                 </thead>
 
-                <tbody className="divide-y divide-neutral-200">
+                <tbody className="divide-y">
                   {filteredAndSorted.map((t) => (
                     <tr key={t.id} className="hover:bg-neutral-50">
-                      <td className="px-4 py-3 text-neutral-700">
-                        <Link
-                          href={`/admin/titulos-mineros/${t.id}`}
-                          className="font-medium text-emerald-700 hover:underline"
-                        >
-                          {t.id}
-                        </Link>
-                      </td>
+                      <td className="px-4 py-3">{t.id}</td>
 
-                      {/* ✅ Placa mina ahora navega al detalle */}
-                      <td className="px-4 py-3">
+                      <td className="px-4 py-3 font-medium">
                         <Link
                           href={`/admin/titulos-mineros/${t.id}`}
-                          className="inline-flex items-center rounded-lg px-3 py-2 text-sm font-medium border border-neutral-300 bg-white text-neutral-900 hover:bg-neutral-50"
+                          className="hover:underline"
                         >
                           {t.placa_mina}
                         </Link>
                       </td>
 
-                      <td className="px-4 py-3 text-neutral-700">
+                      <td className="px-4 py-3">
+                        {t.nombre_proyecto ?? "—"}
+                      </td>
+
+                      <td className="px-4 py-3">
                         {t.departamento ?? "—"}
                       </td>
-                      <td className="px-4 py-3 text-neutral-700">
+
+                      <td className="px-4 py-3">
                         {t.municipio ?? "—"}
                       </td>
-                      <td className="px-4 py-3 text-neutral-700">{t.lat ?? "—"}</td>
-                      <td className="px-4 py-3 text-neutral-700">{t.lng ?? "—"}</td>
+
+                      <td className="px-4 py-3">
+                        {t.lat ?? "—"}
+                      </td>
+
+                      <td className="px-4 py-3">
+                        {t.lng ?? "—"}
+                      </td>
 
                       <td className="px-4 py-3 text-right">
                         <Link
                           href={`/admin/titulos-mineros/${t.id}`}
-                          className="rounded-lg px-3 py-2 text-sm font-medium border border-neutral-300 bg-white text-neutral-900 hover:bg-neutral-50"
+                          className="rounded-lg px-3 py-2 text-sm border"
                         >
                           Ver
                         </Link>
@@ -352,11 +315,8 @@ export default function AdminTitulosMinerosPage() {
 
                   {filteredAndSorted.length === 0 && (
                     <tr>
-                      <td
-                        colSpan={7}
-                        className="px-4 py-6 text-center text-neutral-600"
-                      >
-                        No hay títulos para mostrar.
+                      <td colSpan={8} className="px-4 py-6 text-center">
+                        No hay títulos.
                       </td>
                     </tr>
                   )}

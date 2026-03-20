@@ -9,13 +9,14 @@ import { getToken } from "@/shared/auth/token";
 type TituloMineroListOut = {
   id: number;
   placa_mina: string;
+  nombre_proyecto: string | null;
   departamento: string | null;
   municipio: string | null;
   lat: number | null;
   lng: number | null;
 };
 
-type SortKey = "id" | "placa" | "departamento" | "municipio";
+type SortKey = "id" | "placa" | "nombre" | "departamento" | "municipio";
 type SortDir = "asc" | "desc";
 
 function isApiError(error: unknown): error is ApiError {
@@ -86,7 +87,9 @@ export default function TitularTitulosMinerosPage() {
       const matchesQuery =
         queryText.length === 0
           ? true
-          : `${t.id} ${t.placa_mina} ${t.departamento ?? ""} ${t.municipio ?? ""}`
+          : `${t.id} ${t.placa_mina} ${t.nombre_proyecto ?? ""} ${
+              t.departamento ?? ""
+            } ${t.municipio ?? ""}`
               .toLowerCase()
               .includes(queryText);
 
@@ -114,6 +117,13 @@ export default function TitularTitulosMinerosPage() {
           return (
             a.placa_mina.toLowerCase().localeCompare(b.placa_mina.toLowerCase()) *
             dir
+          );
+
+        case "nombre":
+          return (
+            (a.nombre_proyecto ?? "")
+              .toLowerCase()
+              .localeCompare((b.nombre_proyecto ?? "").toLowerCase()) * dir
           );
 
         case "departamento":
@@ -177,151 +187,75 @@ export default function TitularTitulosMinerosPage() {
         </div>
       </div>
 
-      {/* Filtros */}
-      <div className="mt-6 rounded-xl border border-neutral-200 bg-white p-4">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-          <div className="md:col-span-2">
-            <label className="block text-xs font-medium text-neutral-600">
-              Buscar
-            </label>
-            <input
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder="ID, placa, departamento..."
-              className="mt-1 w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-medium text-neutral-600">
-              Departamento
-            </label>
-            <select
-              value={departamentoFilter}
-              onChange={(e) => setDepartamentoFilter(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm"
-            >
-              <option value="all">Todos</option>
-              {departamentoOptions.map((d) => (
-                <option key={d} value={d}>
-                  {d}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-xs font-medium text-neutral-600">
-              Municipio
-            </label>
-            <select
-              value={municipioFilter}
-              onChange={(e) => setMunicipioFilter(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm"
-            >
-              <option value="all">Todos</option>
-              {municipioOptions.map((m) => (
-                <option key={m} value={m}>
-                  {m}
-                </option>
-              ))}
-            </select>
-          </div>
+      <div className="mt-6 rounded-xl border border-neutral-200 bg-white overflow-hidden">
+        <div className="px-4 py-3 border-b bg-neutral-50 text-sm">
+          Total: <b>{filteredAndSorted.length}</b>
         </div>
 
-        <div className="mt-3 flex items-center gap-3">
-          <label className="inline-flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              className="h-4 w-4"
-              checked={includeInactive}
-              onChange={(e) => setIncludeInactive(e.target.checked)}
-            />
-            Incluir inactivos
-          </label>
+        <div className="overflow-x-auto">
+          <table className="min-w-full text-sm">
+            <thead className="text-xs uppercase text-neutral-500 bg-white">
+              <tr>
+                <th className="px-4 py-3 text-left">
+                  <ThButton k="id">ID</ThButton>
+                </th>
 
-          <button
-            type="button"
-            className="ml-auto rounded-lg px-3 py-2 text-sm border"
-            onClick={() => query.refetch()}
-          >
-            Actualizar
-          </button>
+                <th className="px-4 py-3 text-left">
+                  <ThButton k="placa">Placa</ThButton>
+                </th>
+
+                <th className="px-4 py-3 text-left">
+                  <ThButton k="nombre">Nombre mina</ThButton>
+                </th>
+
+                <th className="px-4 py-3 text-left">
+                  <ThButton k="departamento">Departamento</ThButton>
+                </th>
+
+                <th className="px-4 py-3 text-left">
+                  <ThButton k="municipio">Municipio</ThButton>
+                </th>
+
+                <th className="px-4 py-3 text-right">Acción</th>
+              </tr>
+            </thead>
+
+            <tbody className="divide-y">
+              {filteredAndSorted.map((t) => (
+                <tr key={t.id} className="hover:bg-neutral-50">
+                  <td className="px-4 py-3">{t.id}</td>
+
+                  <td className="px-4 py-3">{t.placa_mina}</td>
+
+                  <td className="px-4 py-3 font-medium">
+                    {t.nombre_proyecto ?? "—"}
+                  </td>
+
+                  <td className="px-4 py-3">{t.departamento ?? "—"}</td>
+
+                  <td className="px-4 py-3">{t.municipio ?? "—"}</td>
+
+                  <td className="px-4 py-3 text-right">
+                    <Link
+                      href={`/dashboard/titulos-mineros/${t.id}`}
+                      className="rounded-lg px-3 py-2 text-sm border"
+                    >
+                      Ver
+                    </Link>
+                  </td>
+                </tr>
+              ))}
+
+              {filteredAndSorted.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="px-4 py-6 text-center">
+                    No hay títulos.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
         </div>
-      </div>
-
-      <div className="mt-6">
-        {query.isLoading && (
-          <p className="text-sm text-neutral-600">Cargando títulos...</p>
-        )}
-
-        {error && (
-          <div className="rounded-xl border border-red-200 bg-red-50 p-4">
-            <p className="text-sm font-medium text-red-800">
-              Error cargando títulos
-            </p>
-          </div>
-        )}
-
-        {query.data && !error && (
-          <div className="rounded-xl border border-neutral-200 bg-white overflow-hidden">
-            <div className="px-4 py-3 border-b bg-neutral-50 text-sm">
-              Total: <b>{filteredAndSorted.length}</b>
-            </div>
-
-            <div className="overflow-x-auto">
-              <table className="min-w-full text-sm">
-                <thead className="text-xs uppercase text-neutral-500 bg-white">
-                  <tr>
-                    <th className="px-4 py-3 text-left">
-                      <ThButton k="id">ID</ThButton>
-                    </th>
-                    <th className="px-4 py-3 text-left">
-                      <ThButton k="placa">Placa</ThButton>
-                    </th>
-                    <th className="px-4 py-3 text-left">
-                      <ThButton k="departamento">Departamento</ThButton>
-                    </th>
-                    <th className="px-4 py-3 text-left">
-                      <ThButton k="municipio">Municipio</ThButton>
-                    </th>
-                    <th className="px-4 py-3 text-right">Acción</th>
-                  </tr>
-                </thead>
-
-                <tbody className="divide-y">
-                  {filteredAndSorted.map((t) => (
-                    <tr key={t.id} className="hover:bg-neutral-50">
-                      <td className="px-4 py-3">{t.id}</td>
-                      <td className="px-4 py-3 font-medium">
-                        {t.placa_mina}
-                      </td>
-                      <td className="px-4 py-3">{t.departamento ?? "—"}</td>
-                      <td className="px-4 py-3">{t.municipio ?? "—"}</td>
-
-                      <td className="px-4 py-3 text-right">
-                        <Link
-                          href={`/dashboard/titulos-mineros/${t.id}`}
-                          className="rounded-lg px-3 py-2 text-sm border"
-                        >
-                          Ver
-                        </Link>
-                      </td>
-                    </tr>
-                  ))}
-
-                  {filteredAndSorted.length === 0 && (
-                    <tr>
-                      <td colSpan={5} className="px-4 py-6 text-center">
-                        No hay títulos.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
       </div>
     </main>
   );

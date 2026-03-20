@@ -19,6 +19,9 @@ from app.models.turno import Turno
 from app.models.produccion import Produccion
 from app.models.titulo_mineral import TituloMineral
 from app.models.operario_frente import OperarioFrente
+from app.schemas.produccion import ProduccionDashboardTituloOut
+
+from sqlalchemy import func
 
 from app.schemas.produccion import (
     ProduccionCreate,
@@ -27,6 +30,7 @@ from app.schemas.produccion import (
     ProduccionListOut,
     ProduccionContextOut,
     ProduccionContextTurnoOut,
+    ProduccionResumenTituloOut,
 )
 
 router = APIRouter(prefix="/produccion", tags=["produccion"])
@@ -221,7 +225,7 @@ async def list_produccion(
     else:
         raise HTTPException(status_code=403, detail="No autorizado")
 
-    res = await db.execute(stmt.order_by(Produccion.id.desc()).distinct())    
+    res = await db.execute(stmt.order_by(Produccion.id.desc()).distinct())
     rows = res.all()
 
     result = []
@@ -250,6 +254,103 @@ async def list_produccion(
         )
 
     return result
+
+
+# =========================================================
+# RESUMEN PRODUCCIÓN POR TÍTULO
+# =========================================================
+@router.get("/resumen/{titulo_id}", response_model=ProduccionResumenTituloOut)
+async def get_resumen_produccion_titulo(
+    titulo_id: int,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    titulo = (
+        await db.execute(
+            select(TituloMinero).where(TituloMinero.id == titulo_id)
+        )
+    ).scalar_one_or_none()
+
+    if not titulo:
+        raise HTTPException(status_code=404, detail="Título minero no encontrado")
+
+    if user.rol == UserRole.titular and titulo.id_titular != user.id:
+        raise HTTPException(status_code=403, detail="No autorizado")
+
+    stmt = select(
+        func.count(Produccion.id),
+        func.coalesce(func.sum(Produccion.cantidad_bruto), 0),
+        func.coalesce(func.sum(Produccion.cantidad_puro), 0),
+        func.min(Produccion.fecha_produccion),
+        func.max(Produccion.fecha_produccion),
+        func.max(Produccion.unidad_cantidad_bruto),
+        func.max(Produccion.unidad_cantidad_puro),
+    ).where(Produccion.id_titulo_minero == titulo_id)
+
+    res = await db.execute(stmt)
+    row = res.first()
+
+    return ProduccionResumenTituloOut(
+        id_titulo_minero=titulo_id,
+        total_registros=row[0],
+        total_bruto=row[1],
+        unidad_bruto=row[5],
+        total_puro=row[2],
+        unidad_puro=row[6],
+        primera_fecha=row[3],
+        ultima_fecha=row[4],
+    )
+
+
+# =========================================================
+# DASHBOARD PRODUCCIÓN POR TÍTULO (GEOVISOR)
+# =========================================================
+@router.get("/dashboard/{titulo_id}", response_model=ProduccionDashboardTituloOut)
+async def get_dashboard_produccion_titulo(
+    titulo_id: int,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    titulo = (
+        await db.execute(
+            select(TituloMinero).where(TituloMinero.id == titulo_id)
+        )
+    ).scalar_one_or_none()
+
+    if not titulo:
+        raise HTTPException(status_code=404, detail="Título minero no encontrado")
+
+    if user.rol == UserRole.titular and titulo.id_titular != user.id:
+        raise HTTPException(status_code=403, detail="No autorizado")
+
+    stmt = select(
+        func.count(Produccion.id),
+        func.coalesce(func.sum(Produccion.cantidad_bruto), 0),
+        func.coalesce(func.sum(Produccion.cantidad_puro), 0),
+        func.avg(Produccion.ley_mineral),
+        func.min(Produccion.fecha_produccion),
+        func.max(Produccion.fecha_produccion),
+        func.max(Produccion.unidad_cantidad_bruto),
+        func.max(Produccion.unidad_cantidad_puro),
+        func.count(func.distinct(Produccion.id_frente_produccion)),
+    ).where(Produccion.id_titulo_minero == titulo_id)
+
+    res = await db.execute(stmt)
+    row = res.first()
+
+    return ProduccionDashboardTituloOut(
+        id_titulo_minero=titulo_id,
+        total_registros=row[0],
+        total_bruto=row[1],
+        unidad_bruto=row[6],
+        total_puro=row[2],
+        unidad_puro=row[7],
+        ley_promedio=row[3],
+        primera_fecha=row[4],
+        ultima_fecha=row[5],
+        total_frentes_activos=row[8],
+    )
+
 
 
 # =========================================================
@@ -445,3 +546,5 @@ async def update_produccion(
     await db.commit()
     await db.refresh(prod)
     return prod
+
+    

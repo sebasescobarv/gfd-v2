@@ -36,7 +36,11 @@ function toFieldErrorsFastAPI(data: any): Record<string, string[]> {
 
 export async function apiFetch<T>(
   path: string,
-  options: RequestInit & { token?: string; redirectOnForbidden?: boolean } = {}
+  options: Omit<RequestInit, "body"> & {
+    body?: BodyInit | Record<string, unknown> | unknown[] | null;
+    token?: string;
+    redirectOnForbidden?: boolean;
+  } = {}
 ): Promise<T> {
   const {
     token: tokenFromOptions,
@@ -63,7 +67,7 @@ export async function apiFetch<T>(
   try {
     res = await fetch(`${API_BASE_URL}${path}`, {
       ...rest,
-      body: normalizedBody,
+      body: normalizedBody as BodyInit | null | undefined,
       headers: {
         "Content-Type": "application/json",
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
