@@ -32,4 +32,4 @@ EXPOSE 8000
 # Ejemplo: CMD ["gunicorn", "-w", "4", "-b", "0.0.0.0:8000", "app.main:app"]
 # O, si usas Uvicorn directamente:
 # CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
-# CMD ["echo", "Añade tu comando de inicio aquí"]
+# CMD ["echo", "Añade tu comando de inicio aquí"]CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
