@@ -17,7 +17,10 @@ depends_on = None
 
 def upgrade() -> None:
     op.execute("SET search_path TO gfd, public;")
-    op.execute("CREATE EXTENSION IF NOT EXISTS postgis SCHEMA public;")
+    try:
+        op.execute("CREATE EXTENSION IF NOT EXISTS postgis SCHEMA public;")
+    except Exception:
+        pass
 
 
     op.create_table(
