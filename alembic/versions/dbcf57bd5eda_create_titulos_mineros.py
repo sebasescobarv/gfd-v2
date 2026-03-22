@@ -7,9 +7,7 @@ Create Date: 2024-05-20 10:00:00.000000
 
 from alembic import op
 import sqlalchemy as sa
-from sqlalchemy.exc import ProgrammingError
 
-# revision identifiers, used by Alembic.
 revision = 'dbcf57bd5eda'
 down_revision = 'f9e346b56e92'
 branch_labels = None
@@ -17,13 +15,6 @@ depends_on = None
 
 def upgrade() -> None:
     op.execute("SET search_path TO gfd, public;")
-    conn = op.get_bind()
-    try:
-        conn.execute(sa.text("CREATE EXTENSION IF NOT EXISTS postgis SCHEMA public;"))
-    except Exception:
-        conn.execute(sa.text("ROLLBACK"))
-        conn.execute(sa.text("BEGIN"))
-
     op.create_table(
         "titulos_mineros",
         sa.Column("id", sa.Integer(), autoincrement=True, nullable=False),
@@ -65,7 +56,6 @@ def upgrade() -> None:
         sa.UniqueConstraint("placa_mina", name="uq_titulos_mineros_placa_mina"),
         schema="gfd",
     )
-
     op.create_index("ix_gfd_titulos_mineros_id_admin_creador", "titulos_mineros", ["id_admin_creador"], unique=False, schema="gfd")
     op.create_index("ix_gfd_titulos_mineros_id_titular", "titulos_mineros", ["id_titular"], unique=False, schema="gfd")
     op.create_index("ix_gfd_titulos_mineros_placa_mina", "titulos_mineros", ["placa_mina"], unique=False, schema="gfd")
