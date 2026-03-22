@@ -7,7 +7,7 @@ Create Date: 2024-05-20 10:00:00.000000
 
 from alembic import op
 import sqlalchemy as sa
-from geoalchemy2 import Geometry
+from sqlalchemy.exc import ProgrammingError
 
 # revision identifiers, used by Alembic.
 revision = 'dbcf57bd5eda'
@@ -17,11 +17,12 @@ depends_on = None
 
 def upgrade() -> None:
     op.execute("SET search_path TO gfd, public;")
+    conn = op.get_bind()
     try:
-        op.execute("CREATE EXTENSION IF NOT EXISTS postgis SCHEMA public;")
+        conn.execute(sa.text("CREATE EXTENSION IF NOT EXISTS postgis SCHEMA public;"))
     except Exception:
-        pass
-
+        conn.execute(sa.text("ROLLBACK"))
+        conn.execute(sa.text("BEGIN"))
 
     op.create_table(
         "titulos_mineros",
@@ -36,10 +37,7 @@ def upgrade() -> None:
         sa.Column("etapa_actual", sa.String(length=50), nullable=True),
         sa.Column("departamento", sa.String(length=50), nullable=True),
         sa.Column("municipio", sa.String(length=50), nullable=True),
-        
-        # Geometría simplificada para evitar errores de argumentos
-        sa.Column("coordenadas", Geometry(geometry_type="POINT", srid=4326, spatial_index=False), nullable=True),
-        
+        sa.Column("coordenadas", sa.Text(), nullable=True),
         sa.Column("reservas_minerales", sa.Numeric(), nullable=True),
         sa.Column("tipo_mina", sa.String(length=100), nullable=True),
         sa.Column("tipo_explotacion", sa.String(length=20), nullable=True),
@@ -61,7 +59,6 @@ def upgrade() -> None:
         sa.Column("is_active", sa.Boolean(), server_default=sa.text("true"), nullable=False),
         sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
         sa.Column("updated_at", sa.DateTime(timezone=True), nullable=True),
-
         sa.ForeignKeyConstraint(["id_admin_creador"], ["gfd.usuarios.id"], ondelete="RESTRICT"),
         sa.ForeignKeyConstraint(["id_titular"], ["gfd.usuarios.id"], ondelete="RESTRICT"),
         sa.PrimaryKeyConstraint("id"),
@@ -69,16 +66,11 @@ def upgrade() -> None:
         schema="gfd",
     )
 
-    # Índices
     op.create_index("ix_gfd_titulos_mineros_id_admin_creador", "titulos_mineros", ["id_admin_creador"], unique=False, schema="gfd")
     op.create_index("ix_gfd_titulos_mineros_id_titular", "titulos_mineros", ["id_titular"], unique=False, schema="gfd")
     op.create_index("ix_gfd_titulos_mineros_placa_mina", "titulos_mineros", ["placa_mina"], unique=False, schema="gfd")
-    
-    # Índice espacial manual (usando GIST)
-    op.execute("CREATE INDEX idx_gfd_titulos_mineros_coordenadas ON gfd.titulos_mineros USING GIST (coordenadas);")
 
 def downgrade() -> None:
-    op.execute("DROP INDEX IF EXISTS gfd.idx_gfd_titulos_mineros_coordenadas;")
     op.drop_index("ix_gfd_titulos_mineros_placa_mina", table_name="titulos_mineros", schema="gfd")
     op.drop_index("ix_gfd_titulos_mineros_id_titular", table_name="titulos_mineros", schema="gfd")
     op.drop_index("ix_gfd_titulos_mineros_id_admin_creador", table_name="titulos_mineros", schema="gfd")
