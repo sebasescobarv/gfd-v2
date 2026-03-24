@@ -1,7 +1,6 @@
 from datetime import date, datetime
 from sqlalchemy import Boolean, Date, DateTime, Float, ForeignKey, Integer, Numeric, String, Text, text
 from sqlalchemy.orm import Mapped, mapped_column
-from geoalchemy2 import Geometry
 from app.core.db import Base
 class TituloMinero(Base):
     __tablename__ = "titulos_mineros"
@@ -20,7 +19,7 @@ class TituloMinero(Base):
     municipio: Mapped[str | None] = mapped_column(String(50), nullable=True)
     lat: Mapped[float | None] = mapped_column(Float, nullable=True)
     lng: Mapped[float | None] = mapped_column(Float, nullable=True)
-    coordenadas: Mapped[object | None] = mapped_column(Geometry(geometry_type="POINT", srid=4326), nullable=True)
+    coordenadas: Mapped[str | None] = mapped_column(Text, nullable=True)
     reservas_minerales: Mapped[float | None] = mapped_column(Numeric, nullable=True)
     tipo_mina: Mapped[str | None] = mapped_column(String(100), nullable=True)
     tipo_explotacion: Mapped[str | None] = mapped_column(String(20), nullable=True)
