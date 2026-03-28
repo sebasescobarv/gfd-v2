@@ -347,3 +347,59 @@ async def titular_update_my_operario(
     await db.commit()
     await db.refresh(profile)
     return profile
+
+@router.get(
+    "/mine/{id_usuario:int}",
+    response_model=OperarioOut,
+    dependencies=[Depends(require_role(UserRole.titular))],
+)
+async def titular_get_my_operario(
+    id_usuario: int,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    profile = await db.get(OperarioProfile, id_usuario)
+    if not profile:
+        raise HTTPException(status_code=404, detail="Operario no encontrado")
+    if profile.id_titular != current_user.id:
+        raise HTTPException(status_code=403, detail="No autorizado")
+
+    # cargar ids de frentes asignados
+    result = await db.execute(
+        select(OperarioFrente.id_frente_produccion).where(
+            OperarioFrente.id_operario == id_usuario
+        )
+    )
+    ids_frentes = [r for r in result.scalars().all()]
+
+    out = OperarioOut.model_validate(profile)
+    out.ids_frentes = ids_frentes
+    return out
+
+
+@router.get(
+    "/mine/{id_usuario:int}/frentes",
+    dependencies=[Depends(require_role(UserRole.titular))],
+)
+async def titular_get_operario_frentes(
+    id_usuario: int,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    profile = await db.get(OperarioProfile, id_usuario)
+    if not profile:
+        raise HTTPException(status_code=404, detail="Operario no encontrado")
+    if profile.id_titular != current_user.id:
+        raise HTTPException(status_code=403, detail="No autorizado")
+
+    result = await db.execute(
+        select(FrenteProduccion).join(
+            OperarioFrente,
+            OperarioFrente.id_frente_produccion == FrenteProduccion.id,
+        ).where(OperarioFrente.id_operario == id_usuario)
+    )
+    frentes = result.scalars().all()
+    return [
+        {"id": f.id, "nombre": f.nombre, "id_titulo_minero": f.id_titulo_minero, "is_active": f.is_active}
+        for f in frentes
+    ]
