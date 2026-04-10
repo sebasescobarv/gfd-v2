@@ -14,6 +14,7 @@ from app.api.v1.frentes_produccion import router as frentes_produccion_router
 from app.api.v1.produccion import router as produccion_router
 from app.api.v1.archivos_geoespaciales import router as archivos_geo_router
 from app.api.v1.operarios import router as operarios_router
+from app.api.v1.dashboard import router as dashboard_router
 app = FastAPI(title=settings.PROJECT_NAME, version="0.1.0")
 app.add_middleware(
     CORSMiddleware,
@@ -39,6 +40,7 @@ app.include_router(frentes_produccion_router, prefix="/api/v1", tags=["frentes-p
 app.include_router(produccion_router, prefix="/api/v1", tags=["produccion"])
 app.include_router(archivos_geo_router, prefix="/api/v1", tags=["archivos-geoespaciales"])
 app.include_router(operarios_router, prefix="/api/v1", tags=["operarios"])
+app.include_router(dashboard_router, prefix="/api/v1", tags=["dashboard"])
 @app.get("/health", tags=["health"])
 async def health_root():
     return {"status": "ok"}
