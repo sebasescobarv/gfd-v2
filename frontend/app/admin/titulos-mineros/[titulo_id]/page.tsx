@@ -47,6 +47,8 @@ type TituloMineroOut = {
   is_active: boolean;
   created_at: string;
   updated_at: string | null;
+  nombre_admin_creador: string | null;
+  nombre_titular: string | null;
 };
 
 type MineralOut = {
@@ -230,8 +232,8 @@ export default function AdminTituloMineroDetallePage() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <Field label="Creado" value={t.created_at ? new Date(t.created_at).toLocaleString("es-CO") : "—"} />
               <Field label="Actualizado" value={t.updated_at ? new Date(t.updated_at).toLocaleString("es-CO") : "—"} />
-              <Field label="ID admin creador" value={t.id_admin_creador} />
-              <Field label="ID titular" value={t.id_titular} />
+              <Field label="Admin creador" value={t.nombre_admin_creador ?? `Admin #${t.id_admin_creador}`} />
+              <Field label="Titular" value={t.nombre_titular ?? `Titular #${t.id_titular}`} />
             </div>
           </section>
         </>
