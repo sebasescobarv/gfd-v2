@@ -124,6 +124,9 @@ class TituloMineroOut(BaseModel):
     created_at: datetime
     updated_at: Optional[datetime]
 
+    nombre_admin_creador: Optional[str] = None
+    nombre_titular: Optional[str] = None
+
 
 class TituloMineroListOut(BaseModel):
     """
