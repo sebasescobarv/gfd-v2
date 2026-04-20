@@ -14,13 +14,13 @@ export type OperarioCreateByAdminInput = {
     is_active?: boolean | null;
   };
   id_titular: number;
-  id_titulo_principal: number;
+  id_titulo_minero: number;
 };
 
 export type OperarioOut = {
   id_usuario: number;
   id_titular: number;
-  id_titulo_principal: number;
+  id_titulo_minero: number;
   telefono?: string | null;
   tipo_direccion?: string | null;
   direccion?: string | null;

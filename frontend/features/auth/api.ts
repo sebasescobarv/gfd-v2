@@ -14,5 +14,6 @@ export async function loginApi(payload: LoginRequest) {
   return apiFetch<LoginResponse>("/auth/login", {
     method: "POST",
     body: JSON.stringify(payload),
+    redirectOnUnauthorized: false,
   });
 }

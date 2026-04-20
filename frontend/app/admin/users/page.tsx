@@ -5,11 +5,21 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { getMeApi } from "@/features/auth/me.api";
-import { useUsersQuery } from "@/features/users/queries";
+import { useUsersQuery, useUpdateUserMutation } from "@/features/users/queries";
 import type { User } from "@/features/users/api";
 
 type SortKey = "id" | "name" | "email" | "rol" | "status";
 type SortDir = "asc" | "desc";
+
+type EditForm = {
+  nombre1: string;
+  nombre2: string;
+  apellido1: string;
+  apellido2: string;
+  numero_documento: string;
+  email: string;
+  is_active: boolean;
+};
 
 export default function AdminUsersPage() {
   const router = useRouter();
@@ -37,6 +47,7 @@ export default function AdminUsersPage() {
   }, [router]);
 
   const usersQuery = useUsersQuery();
+  const updateUser = useUpdateUserMutation();
 
   const [q, setQ] = useState("");
   const [roleFilter, setRoleFilter] = useState<
@@ -48,6 +59,71 @@ export default function AdminUsersPage() {
 
   const [sortKey, setSortKey] = useState<SortKey>("id");
   const [sortDir, setSortDir] = useState<SortDir>("asc");
+
+  // Modal state
+  const [editUser, setEditUser] = useState<User | null>(null);
+  const [form, setForm] = useState<EditForm>({
+    nombre1: "",
+    nombre2: "",
+    apellido1: "",
+    apellido2: "",
+    numero_documento: "",
+    email: "",
+    is_active: true,
+  });
+  const [editError, setEditError] = useState<string | null>(null);
+
+  function openEdit(u: User) {
+    setEditUser(u);
+    setForm({
+      nombre1: u.nombre1,
+      nombre2: u.nombre2 ?? "",
+      apellido1: u.apellido1,
+      apellido2: u.apellido2 ?? "",
+      numero_documento: u.numero_documento,
+      email: u.email,
+      is_active: u.is_active,
+    });
+    setEditError(null);
+  }
+
+  function closeEdit() {
+    setEditUser(null);
+    setEditError(null);
+  }
+
+  async function handleSubmitEdit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editUser) return;
+
+    setEditError(null);
+    try {
+      await updateUser.mutateAsync({
+        userId: editUser.id,
+        data: {
+          nombre1: form.nombre1 || undefined,
+          nombre2: form.nombre2 || null,
+          apellido1: form.apellido1 || undefined,
+          apellido2: form.apellido2 || null,
+          numero_documento: form.numero_documento || undefined,
+          email: form.email || undefined,
+          is_active: form.is_active,
+        },
+      });
+      closeEdit();
+    } catch (err: any) {
+      if (err?.kind === "Validation") {
+        const msgs = Object.values(err.fieldErrors as Record<string, string[]>)
+          .flat()
+          .join(", ");
+        setEditError(msgs || "Error de validación");
+      } else if (err?.data?.detail) {
+        setEditError(String(err.data.detail));
+      } else {
+        setEditError("Error al guardar cambios");
+      }
+    }
+  }
 
   function toggleSort(nextKey: SortKey) {
     if (sortKey === nextKey) {
@@ -231,13 +307,6 @@ export default function AdminUsersPage() {
                 </span>
               </div>
 
-              <button
-                type="button"
-                onClick={() => usersQuery.refetch()}
-                className="rounded-lg px-3 py-2 text-sm font-medium border border-neutral-300 bg-white text-neutral-900 hover:bg-neutral-50"
-              >
-                Actualizar
-              </button>
             </div>
 
             <div className="overflow-x-auto">
@@ -258,6 +327,9 @@ export default function AdminUsersPage() {
                     </th>
                     <th className="text-left font-semibold px-4 py-3">
                       <ThButton k="status">Estado</ThButton>
+                    </th>
+                    <th className="text-left font-semibold px-4 py-3">
+                      Acciones
                     </th>
                   </tr>
                 </thead>
@@ -282,13 +354,30 @@ export default function AdminUsersPage() {
                           </span>
                         )}
                       </td>
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-2">
+                          <Link
+                            href={`/admin/users/${u.id}`}
+                            className="rounded-lg px-2 py-1 text-xs font-medium border border-neutral-300 bg-white text-neutral-700 hover:bg-neutral-50"
+                          >
+                            Ver
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={() => openEdit(u)}
+                            className="rounded-lg px-2 py-1 text-xs font-medium border border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                          >
+                            Editar
+                          </button>
+                        </div>
+                      </td>
                     </tr>
                   ))}
 
                   {filteredAndSorted.length === 0 && (
                     <tr>
                       <td
-                        colSpan={5}
+                        colSpan={6}
                         className="px-4 py-6 text-center text-neutral-600"
                       >
                         No hay usuarios para mostrar.
@@ -301,6 +390,142 @@ export default function AdminUsersPage() {
           </div>
         )}
       </div>
+
+      {/* Modal de edición */}
+      {editUser && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) closeEdit();
+          }}
+        >
+          <div className="w-full max-w-lg rounded-xl bg-white shadow-xl mx-4">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-neutral-200">
+              <h2 className="text-base font-semibold text-neutral-900">
+                Editar usuario #{editUser.id}
+              </h2>
+              <button
+                type="button"
+                onClick={closeEdit}
+                className="text-neutral-400 hover:text-neutral-600 text-xl leading-none"
+              >
+                ×
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmitEdit} className="px-6 py-4 space-y-4">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-neutral-600 mb-1">
+                    Primer nombre <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    required
+                    value={form.nombre1}
+                    onChange={(e) => setForm((f) => ({ ...f, nombre1: e.target.value }))}
+                    className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-200"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-neutral-600 mb-1">
+                    Segundo nombre
+                  </label>
+                  <input
+                    value={form.nombre2}
+                    onChange={(e) => setForm((f) => ({ ...f, nombre2: e.target.value }))}
+                    className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-200"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-neutral-600 mb-1">
+                    Primer apellido <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    required
+                    value={form.apellido1}
+                    onChange={(e) => setForm((f) => ({ ...f, apellido1: e.target.value }))}
+                    className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-200"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-neutral-600 mb-1">
+                    Segundo apellido
+                  </label>
+                  <input
+                    value={form.apellido2}
+                    onChange={(e) => setForm((f) => ({ ...f, apellido2: e.target.value }))}
+                    className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-200"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-neutral-600 mb-1">
+                  Número de documento <span className="text-red-500">*</span>
+                </label>
+                <input
+                  required
+                  value={form.numero_documento}
+                  onChange={(e) => setForm((f) => ({ ...f, numero_documento: e.target.value }))}
+                  className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-200"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-neutral-600 mb-1">
+                  Email <span className="text-red-500">*</span>
+                </label>
+                <input
+                  required
+                  type="email"
+                  value={form.email}
+                  onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
+                  className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-200"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-neutral-600 mb-1">
+                  Estado
+                </label>
+                <select
+                  value={form.is_active ? "active" : "inactive"}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, is_active: e.target.value === "active" }))
+                  }
+                  className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-200"
+                >
+                  <option value="active">Activo</option>
+                  <option value="inactive">Inactivo</option>
+                </select>
+              </div>
+
+              {editError && (
+                <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+                  {editError}
+                </p>
+              )}
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={closeEdit}
+                  className="rounded-lg px-4 py-2 text-sm font-medium border border-neutral-300 bg-white text-neutral-700 hover:bg-neutral-50"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={updateUser.isPending}
+                  className="rounded-lg px-4 py-2 text-sm font-medium bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-50"
+                >
+                  {updateUser.isPending ? "Guardando..." : "Guardar cambios"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </main>
   );
 }

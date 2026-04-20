@@ -40,12 +40,14 @@ export async function apiFetch<T>(
     body?: BodyInit | Record<string, unknown> | unknown[] | null;
     token?: string;
     redirectOnForbidden?: boolean;
+    redirectOnUnauthorized?: boolean;
   } = {}
 ): Promise<T> {
   const {
     token: tokenFromOptions,
     headers,
     redirectOnForbidden = true,
+    redirectOnUnauthorized = true,
     ...rest
   } = options;
 
@@ -89,7 +91,7 @@ export async function apiFetch<T>(
   if (res.ok) return data as T;
 
   if (res.status === 401) {
-    if (typeof window !== "undefined") {
+    if (typeof window !== "undefined" && redirectOnUnauthorized) {
       const { clearToken } = await import("@/shared/auth/token");
       clearToken();
       window.location.href = "/login";

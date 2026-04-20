@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
@@ -8,50 +8,41 @@ import { useQuery } from "@tanstack/react-query";
 import { apiFetch } from "@/shared/api/client";
 import { getToken } from "@/shared/auth/token";
 
-type ProduccionOut = {
+// ── Types ─────────────────────────────────────────────────────────────────────
+
+type ProduccionCrudaRow = {
   id: number;
-
-  id_operario: number;
   operario_nombre: string;
-
-  id_titulo_minero: number;
   titulo_nombre: string;
   titulo_placa: string;
+  fecha: string;
+  cantidad_toneladas: number;
+};
 
-  id_frente_produccion: number;
-  frente_nombre: string;
-
-  id_turno: number;
-  turno_nombre: string;
-
-  id_mineral: number;
+type ProduccionMineralRow = {
+  id: number;
+  operario_nombre: string;
+  titulo_nombre: string;
+  titulo_placa: string;
   mineral_nombre: string;
-
-  fecha_produccion: string;
-  cantidad_bruto: number;
-  unidad_cantidad_bruto: string;
-  cantidad_puro: number;
-  unidad_cantidad_puro: string;
+  fecha: string;
+  cantidad_gramos: number;
 };
 
 function formatFecha(value: string) {
-  const date = new Date(value);
-
-  if (Number.isNaN(date.getTime())) return value;
-
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return value;
   return new Intl.DateTimeFormat("es-CO", {
     dateStyle: "medium",
-    timeStyle: "short",
     timeZone: "UTC",
-  }).format(date);
+  }).format(d);
 }
+
+// ── Page ──────────────────────────────────────────────────────────────────────
 
 export default function AdminProduccionPage() {
   const router = useRouter();
-
   const [token, setTokenState] = useState<string | null | undefined>(undefined);
-
-  const [q, setQ] = useState("");
 
   useEffect(() => {
     setTokenState(getToken());
@@ -62,45 +53,32 @@ export default function AdminProduccionPage() {
     if (!token) router.replace("/login");
   }, [token, router]);
 
-  const produccionQuery = useQuery({
-    queryKey: ["produccion", "admin"],
+  const crudaQ = useQuery({
+    queryKey: ["produccion-cruda"],
     enabled: !!token,
-    queryFn: async () =>
-      apiFetch<ProduccionOut[]>("/produccion", { token: token! }),
+    queryFn: () =>
+      apiFetch<ProduccionCrudaRow[]>("/produccion/cruda", { token: token! }),
   });
 
-  const filteredProduccion = useMemo(() => {
-    const list = produccionQuery.data ?? [];
-    const query = q.trim().toLowerCase();
-
-    if (!query) return list;
-
-    return list.filter((p) => {
-      return (
-        p.operario_nombre.toLowerCase().includes(query) ||
-        p.titulo_nombre.toLowerCase().includes(query) ||
-        p.titulo_placa.toLowerCase().includes(query) ||
-        p.frente_nombre.toLowerCase().includes(query) ||
-        p.turno_nombre.toLowerCase().includes(query) ||
-        p.mineral_nombre.toLowerCase().includes(query)
-      );
-    });
-  }, [produccionQuery.data, q]);
+  const mineralQ = useQuery({
+    queryKey: ["produccion-mineral"],
+    enabled: !!token,
+    queryFn: () =>
+      apiFetch<ProduccionMineralRow[]>("/produccion/mineral", { token: token! }),
+  });
 
   if (token === undefined) return null;
 
   return (
-    <div className="p-6">
-      <div className="mb-6 flex items-center justify-between">
+    <div className="p-6 space-y-10">
+      {/* Header */}
+      <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-semibold text-neutral-900">
-            Producción
-          </h1>
+          <h1 className="text-2xl font-semibold text-neutral-900">Producción</h1>
           <p className="mt-1 text-sm text-neutral-600">
-            Listado de toda la producción registrada en el sistema
+            Todas las producciones registradas en el sistema
           </p>
         </div>
-
         <Link
           href="/dashboard"
           className="rounded-xl border border-neutral-200 bg-white px-4 py-2 text-sm font-medium text-neutral-800 shadow-sm hover:bg-neutral-50"
@@ -109,112 +87,135 @@ export default function AdminProduccionPage() {
         </Link>
       </div>
 
-      {/* BUSCADOR */}
-      <div className="mb-4 rounded-xl border border-neutral-200 bg-white p-4">
-        <label className="block text-xs font-medium text-neutral-600">
-          Buscar
-        </label>
+      {/* ── Sección A — Producción cruda ─────────────────────────────────── */}
+      <section className="space-y-3">
+        <div className="flex items-center gap-3">
+          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-amber-100 text-sm font-bold text-amber-700">
+            A
+          </span>
+          <h2 className="text-lg font-semibold text-neutral-900">
+            Producción cruda
+          </h2>
+          <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-xs text-neutral-500">
+            toneladas
+          </span>
+        </div>
 
-        <input
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder="Operario, título, placa, frente, turno, mineral..."
-          className="mt-1 w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-emerald-200"
-        />
-      </div>
-
-      <div className="rounded-2xl border border-neutral-200 bg-white shadow-sm">
-        {produccionQuery.isLoading ? (
-          <div className="p-4 text-sm text-neutral-600">
-            Cargando producción...
-          </div>
-        ) : produccionQuery.isError ? (
-          <div className="p-4 text-sm text-red-600">
-            No se pudo cargar la producción.
-          </div>
-        ) : filteredProduccion.length === 0 ? (
-          <div className="p-4 text-sm text-neutral-600">
-            No hay producción registrada.
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
+        <div className="rounded-2xl border border-neutral-200 bg-white shadow-sm overflow-x-auto">
+          {crudaQ.isLoading ? (
+            <p className="p-4 text-sm text-neutral-500">Cargando...</p>
+          ) : crudaQ.isError ? (
+            <p className="p-4 text-sm text-red-600">
+              No se pudo cargar la producción cruda.
+            </p>
+          ) : (crudaQ.data ?? []).length === 0 ? (
+            <p className="p-4 text-sm text-neutral-500">
+              No hay registros de producción cruda.
+            </p>
+          ) : (
             <table className="w-full border-collapse text-sm">
               <thead>
                 <tr className="border-b border-neutral-200 bg-neutral-50 text-left">
-                  <th className="px-4 py-3 font-medium text-neutral-700">ID</th>
-                  <th className="px-4 py-3 font-medium text-neutral-700">
-                    Fecha
-                  </th>
-                  <th className="px-4 py-3 font-medium text-neutral-700">
-                    Operario
-                  </th>
-                  <th className="px-4 py-3 font-medium text-neutral-700">
-                    Título
-                  </th>
-                  <th className="px-4 py-3 font-medium text-neutral-700">
-                    Frente
-                  </th>
-                  <th className="px-4 py-3 font-medium text-neutral-700">
-                    Turno
-                  </th>
-                  <th className="px-4 py-3 font-medium text-neutral-700">
-                    Mineral
-                  </th>
-                  <th className="px-4 py-3 font-medium text-neutral-700">
-                    Bruto
-                  </th>
-                  <th className="px-4 py-3 font-medium text-neutral-700">
-                    Puro
+                  <th className="px-4 py-3 font-medium text-neutral-700">Fecha</th>
+                  <th className="px-4 py-3 font-medium text-neutral-700">Operario</th>
+                  <th className="px-4 py-3 font-medium text-neutral-700">Título minero</th>
+                  <th className="px-4 py-3 font-medium text-neutral-700 text-right">
+                    Cantidad (t)
                   </th>
                 </tr>
               </thead>
-
               <tbody>
-                {filteredProduccion.map((item) => (
+                {(crudaQ.data ?? []).map((row) => (
                   <tr
-                    key={item.id}
+                    key={row.id}
                     className="border-b border-neutral-100 last:border-0"
                   >
-                    <td className="px-4 py-3 text-neutral-800">#{item.id}</td>
-
                     <td className="px-4 py-3 text-neutral-800">
-                      {formatFecha(item.fecha_produccion)}
+                      {formatFecha(row.fecha)}
                     </td>
-
                     <td className="px-4 py-3 text-neutral-800">
-                      {item.operario_nombre}
+                      {row.operario_nombre}
                     </td>
-
                     <td className="px-4 py-3 text-neutral-800">
-                      {item.titulo_nombre} ({item.titulo_placa})
+                      {row.titulo_nombre}{" "}
+                      <span className="text-neutral-400">({row.titulo_placa})</span>
                     </td>
-
-                    <td className="px-4 py-3 text-neutral-800">
-                      {item.frente_nombre}
-                    </td>
-
-                    <td className="px-4 py-3 text-neutral-800">
-                      {item.turno_nombre}
-                    </td>
-
-                    <td className="px-4 py-3 text-neutral-800">
-                      {item.mineral_nombre}
-                    </td>
-
-                    <td className="px-4 py-3 text-neutral-800">
-                      {item.cantidad_bruto} {item.unidad_cantidad_bruto}
-                    </td>
-
-                    <td className="px-4 py-3 text-neutral-800">
-                      {item.cantidad_puro} {item.unidad_cantidad_puro}
+                    <td className="px-4 py-3 text-right font-mono text-neutral-800">
+                      {row.cantidad_toneladas.toLocaleString("es-CO")} t
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
-          </div>
-        )}
-      </div>
+          )}
+        </div>
+      </section>
+
+      {/* ── Sección B — Producción de mineral de interés ─────────────────── */}
+      <section className="space-y-3">
+        <div className="flex items-center gap-3">
+          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-emerald-100 text-sm font-bold text-emerald-700">
+            B
+          </span>
+          <h2 className="text-lg font-semibold text-neutral-900">
+            Producción de mineral de interés
+          </h2>
+          <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-xs text-neutral-500">
+            gramos
+          </span>
+        </div>
+
+        <div className="rounded-2xl border border-neutral-200 bg-white shadow-sm overflow-x-auto">
+          {mineralQ.isLoading ? (
+            <p className="p-4 text-sm text-neutral-500">Cargando...</p>
+          ) : mineralQ.isError ? (
+            <p className="p-4 text-sm text-red-600">
+              No se pudo cargar la producción de mineral.
+            </p>
+          ) : (mineralQ.data ?? []).length === 0 ? (
+            <p className="p-4 text-sm text-neutral-500">
+              No hay registros de producción de mineral.
+            </p>
+          ) : (
+            <table className="w-full border-collapse text-sm">
+              <thead>
+                <tr className="border-b border-neutral-200 bg-neutral-50 text-left">
+                  <th className="px-4 py-3 font-medium text-neutral-700">Fecha</th>
+                  <th className="px-4 py-3 font-medium text-neutral-700">Operario</th>
+                  <th className="px-4 py-3 font-medium text-neutral-700">Título minero</th>
+                  <th className="px-4 py-3 font-medium text-neutral-700">Mineral</th>
+                  <th className="px-4 py-3 font-medium text-neutral-700 text-right">
+                    Cantidad (g)
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {(mineralQ.data ?? []).map((row) => (
+                  <tr
+                    key={row.id}
+                    className="border-b border-neutral-100 last:border-0"
+                  >
+                    <td className="px-4 py-3 text-neutral-800">
+                      {formatFecha(row.fecha)}
+                    </td>
+                    <td className="px-4 py-3 text-neutral-800">
+                      {row.operario_nombre}
+                    </td>
+                    <td className="px-4 py-3 text-neutral-800">
+                      {row.titulo_nombre}{" "}
+                      <span className="text-neutral-400">({row.titulo_placa})</span>
+                    </td>
+                    <td className="px-4 py-3 text-neutral-800">{row.mineral_nombre}</td>
+                    <td className="px-4 py-3 text-right font-mono text-neutral-800">
+                      {row.cantidad_gramos.toLocaleString("es-CO")} g
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      </section>
     </div>
   );
 }

@@ -42,6 +42,10 @@ type TituloMineroOut = {
   pto: boolean;
   resolucion_aprobado_anm: string | null;
   ruta_pdf_pto: string | null;
+  vertices_poligono: string | null;
+  area_ha: number | null;
+  fecha_inscripcion: string | null;
+  clasificacion: string | null;
   estado_titulo: string | null;
   observaciones: string | null;
   is_active: boolean;
@@ -62,6 +66,34 @@ function Field({ label, value }: { label: string; value: React.ReactNode }) {
     <div className="rounded-lg border border-neutral-200 bg-white px-4 py-3">
       <div className="text-xs font-medium text-neutral-500">{label}</div>
       <div className="mt-1 text-sm font-medium text-neutral-900">{value ?? "—"}</div>
+    </div>
+  );
+}
+
+function PdfField({ label, value }: { label: string; value: string | null }) {
+  return (
+    <div className="rounded-lg border border-neutral-200 bg-white px-4 py-3">
+      <div className="text-xs font-medium text-neutral-500">{label}</div>
+      <div className="mt-1">
+        {value ? (
+          <a
+            href={value.startsWith("http") ? value : `#`}
+            target="_blank"
+            rel="noopener noreferrer"
+            title={value}
+            className="inline-flex items-center gap-1.5 rounded-md bg-emerald-50 border border-emerald-200 px-3 py-1 text-xs font-medium text-emerald-800 hover:bg-emerald-100 transition-colors"
+            onClick={value.startsWith("http") ? undefined : (e) => e.preventDefault()}
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="currentColor" className="size-3.5">
+              <path d="M2 3a1 1 0 0 1 1-1h6.586a1 1 0 0 1 .707.293l2.414 2.414A1 1 0 0 1 13 5.414V13a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V3Z" />
+              <path d="M5.5 9.5a.5.5 0 0 1 .5-.5h4a.5.5 0 0 1 0 1H6a.5.5 0 0 1-.5-.5ZM6 11.5a.5.5 0 0 0 0 1h2.5a.5.5 0 0 0 0-1H6Z" />
+            </svg>
+            {value.split("/").pop() ?? value}
+          </a>
+        ) : (
+          <span className="text-sm text-neutral-400">—</span>
+        )}
+      </div>
     </div>
   );
 }
@@ -207,17 +239,37 @@ export default function AdminTituloMineroDetallePage() {
               <BoolField label="Tiene licencia" value={t.licencia_ambiental} />
               <Field label="Autoridad ambiental" value={t.autoridad_ambiental} />
               <Field label="Resolución" value={t.resolucion_licencia_ambiental} />
-              <Field label="Ruta PDF licencia" value={t.ruta_pdf_licencia_ambiental} />
+              <PdfField label="PDF licencia ambiental" value={t.ruta_pdf_licencia_ambiental} />
             </div>
           </section>
 
           <section className="rounded-xl border border-neutral-200 bg-white p-6 space-y-4">
-            <h2 className="text-sm font-semibold text-neutral-700 uppercase tracking-wide">PTO</h2>
+            <h2 className="text-sm font-semibold text-neutral-700 uppercase tracking-wide">PTO — Plan de Trabajos y Obras</h2>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               <BoolField label="Tiene PTO" value={t.pto} />
               <Field label="Resolución aprobado ANM" value={t.resolucion_aprobado_anm} />
-              <Field label="Ruta PDF PTO" value={t.ruta_pdf_pto} />
+              <PdfField label="PDF PTO" value={t.ruta_pdf_pto} />
             </div>
+          </section>
+
+          <section className="rounded-xl border border-neutral-200 bg-white p-6 space-y-4">
+            <h2 className="text-sm font-semibold text-neutral-700 uppercase tracking-wide">Área y clasificación</h2>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <Field label="Área (ha)" value={t.area_ha !== null ? `${t.area_ha} ha` : null} />
+              <Field label="Clasificación" value={t.clasificacion} />
+              <Field label="Fecha de inscripción" value={t.fecha_inscripcion} />
+            </div>
+            {t.vertices_poligono && (
+              <div>
+                <div className="text-xs font-medium text-neutral-500 mb-1">Vértices del polígono</div>
+                <pre className="rounded-lg border border-neutral-200 bg-neutral-50 px-4 py-3 text-xs text-neutral-700 whitespace-pre-wrap break-words">
+                  {t.vertices_poligono}
+                </pre>
+              </div>
+            )}
+            {!t.vertices_poligono && (
+              <Field label="Vértices del polígono" value={null} />
+            )}
           </section>
 
           {t.observaciones && (

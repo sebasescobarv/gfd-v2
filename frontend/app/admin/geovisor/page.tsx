@@ -32,25 +32,27 @@ export default function AdminGeovisorPage() {
         Vista de mapa de títulos mineros y su producción.
       </p>
 
-      {titulosQuery.data && <MapView items={titulosQuery.data} />}
+      {titulosQuery.isLoading && (
+        <div className="mt-4 text-sm text-neutral-600">Cargando títulos...</div>
+      )}
 
-      <div className="mt-6 rounded-xl border border-neutral-200 p-4">
-        {titulosQuery.isLoading && (
-          <div className="text-sm text-neutral-600">Cargando títulos...</div>
-        )}
+      {titulosQuery.isError && (
+        <div className="mt-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+          Error cargando títulos mineros.
+        </div>
+      )}
 
-        {titulosQuery.isError && (
-          <div className="text-sm text-red-600">
-            Error cargando títulos mineros.
-          </div>
-        )}
+      {titulosQuery.data && titulosQuery.data.length === 0 && (
+        <div className="mt-4 rounded-xl border border-neutral-200 bg-neutral-50 p-4 text-sm text-neutral-600">
+          No hay títulos mineros registrados.
+        </div>
+      )}
 
-        {titulosQuery.data && (
-          <pre className="text-xs overflow-auto">
-            {JSON.stringify(titulosQuery.data, null, 2)}
-          </pre>
-        )}
-      </div>
+      {titulosQuery.data && titulosQuery.data.length > 0 && (
+        <div className="mt-4">
+          <MapView items={titulosQuery.data} />
+        </div>
+      )}
     </div>
   );
 }

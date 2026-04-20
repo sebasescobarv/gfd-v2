@@ -38,6 +38,10 @@ type TituloMineroOut = {
   pto: boolean;
   resolucion_aprobado_anm: string | null;
   ruta_pdf_pto: string | null;
+  vertices_poligono: string | null;
+  area_ha: number | null;
+  fecha_inscripcion: string | null;
+  clasificacion: string | null;
   estado_titulo: string | null;
   observaciones: string | null;
   is_active: boolean;
@@ -73,6 +77,10 @@ type FormState = {
   pto: boolean;
   resolucion_aprobado_anm: string;
   ruta_pdf_pto: string;
+  vertices_poligono: string;
+  area_ha: string;
+  fecha_inscripcion: string;
+  clasificacion: string;
   observaciones: string;
 };
 
@@ -113,6 +121,10 @@ function initForm(t: TituloMineroOut): FormState {
     pto: t.pto,
     resolucion_aprobado_anm: t.resolucion_aprobado_anm ?? "",
     ruta_pdf_pto: t.ruta_pdf_pto ?? "",
+    vertices_poligono: t.vertices_poligono ?? "",
+    area_ha: t.area_ha !== null ? String(t.area_ha) : "",
+    fecha_inscripcion: t.fecha_inscripcion ?? "",
+    clasificacion: t.clasificacion ?? "",
     observaciones: t.observaciones ?? "",
   };
 }
@@ -150,9 +162,39 @@ function toPayload(form: FormState): Record<string, unknown> {
     pto: form.pto,
     resolucion_aprobado_anm: s(form.resolucion_aprobado_anm),
     ruta_pdf_pto: s(form.ruta_pdf_pto),
+    vertices_poligono: s(form.vertices_poligono),
+    area_ha: n(form.area_ha),
+    fecha_inscripcion: s(form.fecha_inscripcion),
+    clasificacion: s(form.clasificacion),
     observaciones: s(form.observaciones),
   };
 }
+
+// ─── Static options ───────────────────────────────────────────────────────────
+
+const ESTADOS_TITULO = [
+  "Activo",
+  "Vigente",
+  "Suspendido",
+  "En trámite",
+  "Vencido",
+  "Caducado",
+];
+
+const TIPOS_OPERADOR = ["Persona Natural", "Persona Jurídica"];
+
+const TIPOS_DOCUMENTO = [
+  "NIT",
+  "Cédula de ciudadanía",
+  "Cédula de extranjería",
+  "Pasaporte",
+];
+
+const CLASIFICACIONES_MINERIA = [
+  "Pequeña minería",
+  "Mediana minería",
+  "Gran minería",
+];
 
 // ─── Input primitives ─────────────────────────────────────────────────────────
 
@@ -182,6 +224,32 @@ function TextField({
         disabled={disabled}
         className={inputCls}
       />
+    </div>
+  );
+}
+
+function SelectField({
+  label,
+  value,
+  onChange,
+  options,
+  placeholder = "— Sin especificar —",
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  options: string[];
+  placeholder?: string;
+}) {
+  return (
+    <div>
+      <label className="mb-1 block text-xs font-medium text-neutral-600">{label}</label>
+      <select value={value} onChange={(e) => onChange(e.target.value)} className={inputCls}>
+        <option value="">{placeholder}</option>
+        {options.map((o) => (
+          <option key={o} value={o}>{o}</option>
+        ))}
+      </select>
     </div>
   );
 }
@@ -401,10 +469,11 @@ export default function AdminTituloMineroEditPage() {
               value={form.nombre_proyecto}
               onChange={set("nombre_proyecto")}
             />
-            <TextField
+            <SelectField
               label="Estado del título"
               value={form.estado_titulo}
               onChange={set("estado_titulo")}
+              options={ESTADOS_TITULO}
             />
             <TextField
               label="Etapa actual"
@@ -451,15 +520,17 @@ export default function AdminTituloMineroEditPage() {
               value={form.operador}
               onChange={set("operador")}
             />
-            <TextField
+            <SelectField
               label="Tipo operador"
               value={form.tipo_operador}
               onChange={set("tipo_operador")}
+              options={TIPOS_OPERADOR}
             />
-            <TextField
+            <SelectField
               label="Tipo documento"
               value={form.tipo_documento_operador}
               onChange={set("tipo_documento_operador")}
+              options={TIPOS_DOCUMENTO}
             />
             <TextField
               label="Número documento"
@@ -575,6 +646,36 @@ export default function AdminTituloMineroEditPage() {
               />
             </div>
           </section>
+
+          {/* Área y clasificación */}
+          <Section title="Área y clasificación" cols={3}>
+            <NumberField
+              label="Área (ha)"
+              value={form.area_ha}
+              onChange={set("area_ha")}
+            />
+            <SelectField
+              label="Clasificación"
+              value={form.clasificacion}
+              onChange={set("clasificacion")}
+              options={CLASIFICACIONES_MINERIA}
+            />
+            <DateField
+              label="Fecha de inscripción"
+              value={form.fecha_inscripcion}
+              onChange={set("fecha_inscripcion")}
+            />
+            <div className="md:col-span-3">
+              <label className="mb-1 block text-xs font-medium text-neutral-600">Vértices del polígono</label>
+              <textarea
+                value={form.vertices_poligono}
+                onChange={(e) => set("vertices_poligono")(e.target.value)}
+                rows={3}
+                placeholder="Ej: (lat1,lng1),(lat2,lng2),…"
+                className={inputCls}
+              />
+            </div>
+          </Section>
 
           {/* Observaciones */}
           <section className="rounded-xl border border-neutral-200 bg-white p-6 space-y-4">

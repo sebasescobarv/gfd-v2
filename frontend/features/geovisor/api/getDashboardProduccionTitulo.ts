@@ -7,8 +7,6 @@ export type ProduccionDashboardTitulo = {
   unidad_bruto: string | null;
   total_puro: number;
   unidad_puro: string | null;
-  ley_promedio: number | null;
-  total_frentes_activos: number;
   primera_fecha: string | null;
   ultima_fecha: string | null;
 };

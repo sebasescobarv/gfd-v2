@@ -7,6 +7,7 @@ import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { loginApi } from "@/features/auth/api";
 import { setToken } from "@/shared/auth/token";
+import type { ApiError } from "@/shared/api/client";
 import BrandLogo from "@/shared/ui/BrandLogo";
 
 const schema = z.object({
@@ -19,7 +20,6 @@ type FormValues = z.infer<typeof schema>;
 export default function LoginPage() {
   const router = useRouter();
 
-  const [result, setResult] = useState<string>("");
   const [errorMsg, setErrorMsg] = useState<string>("");
 
   const {
@@ -32,7 +32,6 @@ export default function LoginPage() {
   });
 
   async function onSubmit(values: FormValues) {
-    setResult("");
     setErrorMsg("");
 
     try {
@@ -41,8 +40,15 @@ export default function LoginPage() {
 
       // Redirect inmediato al dashboard
       router.replace("/dashboard");
-    } catch (err: any) {
-      setErrorMsg(JSON.stringify(err, null, 2));
+    } catch (err: unknown) {
+      const apiErr = err as ApiError;
+      if (apiErr.kind === "Unauthorized") {
+        setErrorMsg("Correo o contraseña incorrectos. Intenta de nuevo.");
+      } else if (apiErr.kind === "Network") {
+        setErrorMsg("No se pudo conectar al servidor. Verifica tu conexión.");
+      } else {
+        setErrorMsg("Ocurrió un error inesperado. Intenta de nuevo.");
+      }
     }
   }
 
@@ -71,7 +77,7 @@ export default function LoginPage() {
             <div style={{ width: "100%" }}>
               <label style={{ fontSize: 13, fontWeight: 600, display: "block" }}>Email</label>
               <input
-                {...register("email")}
+                {...register("email", { onChange: () => setErrorMsg("") })}
                 placeholder="ejemplo@correo.com"
                 style={{
                   width: "100%",
@@ -94,7 +100,7 @@ export default function LoginPage() {
               <label style={{ fontSize: 13, fontWeight: 600, display: "block" }}>Contraseña</label>
               <input
                 type="password"
-                {...register("password")}
+                {...register("password", { onChange: () => setErrorMsg("") })}
                 style={{
                   width: "100%",
                   display: "block",
@@ -129,41 +135,13 @@ export default function LoginPage() {
             >
               {isSubmitting ? "Ingresando..." : "Ingresar"}
             </button>
+
+            {errorMsg && (
+              <div style={{ marginTop: 8, color: "#dc2626", fontSize: 13, textAlign: "center" }}>
+                {errorMsg}
+              </div>
+            )}
           </form>
-
-          {result && (
-            <div
-              style={{
-                marginTop: 14,
-                padding: 10,
-                borderRadius: 12,
-                border: "1px solid #b7ecc9",
-                background: "#f2fbf5",
-                color: "#0f472b",
-                fontSize: 13,
-              }}
-            >
-              {result}
-            </div>
-          )}
-
-          {errorMsg && (
-            <pre
-              style={{
-                marginTop: 14,
-                padding: 10,
-                borderRadius: 12,
-                border: "1px solid #fecaca",
-                background: "#fff0f0",
-                color: "#7f1d1d",
-                fontSize: 12,
-                overflowX: "auto",
-                whiteSpace: "pre-wrap",
-              }}
-            >
-              {errorMsg}
-            </pre>
-          )}
         </div>
 
         <p style={{ marginTop: 14, textAlign: "center", fontSize: 12, color: "#6b7890" }}>

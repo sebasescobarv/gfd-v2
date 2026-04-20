@@ -7,7 +7,7 @@ export default function UnauthorizedPage() {
       <div className="w-full max-w-md rounded-xl bg-white shadow-sm border border-neutral-200 p-6">
         <h1 className="text-xl font-semibold text-neutral-900">No autorizado</h1>
         <p className="mt-2 text-sm text-neutral-600">
-          No tenés permisos para acceder a esta sección.
+          No tienes permisos para acceder a esta sección.
         </p>
 
         <div className="mt-6 flex gap-3">

@@ -26,3 +26,22 @@ export async function listUsersApi() {
     token: token ?? undefined,
   });
 }
+
+export type UserUpdatePayload = {
+  nombre1?: string;
+  nombre2?: string | null;
+  apellido1?: string;
+  apellido2?: string | null;
+  numero_documento?: string;
+  email?: string;
+  is_active?: boolean;
+};
+
+export async function updateUserApi(userId: number, data: UserUpdatePayload) {
+  const token = getToken();
+  return apiFetch<User>(`/users/${userId}`, {
+    method: "PATCH",
+    token: token ?? undefined,
+    body: data as unknown as Record<string, unknown>,
+  });
+}

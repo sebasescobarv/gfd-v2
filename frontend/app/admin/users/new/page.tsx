@@ -48,10 +48,13 @@ export default function AdminUsersNewPage() {
 
   const token = useMemo(() => getToken(), []);
 
+  const [created, setCreated] = useState(false);
+
   const {
     register,
     handleSubmit,
     setError,
+    reset,
     formState: { errors },
   } = useForm<FormValues>({
     resolver: zodResolver(formSchema),
@@ -129,7 +132,7 @@ export default function AdminUsersNewPage() {
 
       await queryClient.invalidateQueries({ queryKey: ["users"] });
 
-      router.push("/admin/users");
+      setCreated(true);
     } catch (err: any) {
       if (err?.kind === "Validation") {
         const fieldErrors: Record<string, string> = err.fieldErrors ?? {};
@@ -155,6 +158,47 @@ export default function AdminUsersNewPage() {
     return (
       <div className="p-6">
         <div className="text-sm text-neutral-600">Verificando acceso...</div>
+      </div>
+    );
+  }
+
+  if (created) {
+    return (
+      <div className="p-6">
+        <div className="mb-6">
+          <h1 className="text-2xl font-semibold text-neutral-900">
+            Crear usuario
+          </h1>
+          <p className="mt-1 text-sm text-neutral-600">
+            Green Field — Asistencia a la producción minera
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-green-200 bg-green-50 p-6 shadow-sm">
+          <div className="mb-1 text-base font-semibold text-green-900">
+            Usuario creado exitosamente
+          </div>
+          <p className="mb-5 text-sm text-green-800">
+            El nuevo usuario fue registrado en el sistema.
+          </p>
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => {
+                reset();
+                setCreated(false);
+              }}
+              className="rounded-xl border border-green-700 bg-white px-4 py-2 text-sm font-medium text-green-800 shadow-sm hover:bg-green-50"
+            >
+              Crear otro
+            </button>
+            <button
+              onClick={() => router.push("/admin/users")}
+              className="rounded-xl bg-green-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-green-800"
+            >
+              Volver a la lista
+            </button>
+          </div>
+        </div>
       </div>
     );
   }

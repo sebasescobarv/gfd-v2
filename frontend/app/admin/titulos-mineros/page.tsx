@@ -14,6 +14,8 @@ type TituloMineroListOut = {
   municipio: string | null;
   lat: number | null;
   lng: number | null;
+  id_titular: number | null;
+  nombre_titular: string | null;
 };
 
 type MineralOut = {
@@ -21,7 +23,7 @@ type MineralOut = {
   nombre: string;
 };
 
-type SortKey = "id" | "placa" | "departamento" | "municipio";
+type SortKey = "id" | "placa" | "departamento" | "municipio" | "titular";
 type SortDir = "asc" | "desc";
 
 function isApiError(error: unknown): error is ApiError {
@@ -31,6 +33,7 @@ function isApiError(error: unknown): error is ApiError {
 export default function AdminTitulosMinerosPage() {
   const [includeInactive, setIncludeInactive] = React.useState(false);
   const [q, setQ] = React.useState("");
+  const [titularFilter, setTitularFilter] = React.useState("");
   const [departamentoFilter, setDepartamentoFilter] = React.useState<string>("all");
   const [municipioFilter, setMunicipioFilter] = React.useState<string>("all");
   const [mineralFilter, setMineralFilter] = React.useState<string>("all");
@@ -98,14 +101,17 @@ export default function AdminTitulosMinerosPage() {
   const filteredAndSorted = React.useMemo(() => {
     const list = query.data ?? [];
     const queryText = q.trim().toLowerCase();
+    const titularText = titularFilter.trim().toLowerCase();
     const filtered = list.filter((t) => {
       const matchesQuery = queryText.length === 0 ? true :
         `${t.id} ${t.placa_mina} ${t.nombre_proyecto ?? ""} ${t.departamento ?? ""} ${t.municipio ?? ""}`.toLowerCase().includes(queryText);
+      const matchesTitular = titularText.length === 0 ? true :
+        (t.nombre_titular ?? "").toLowerCase().includes(titularText);
       const matchesDept = departamentoFilter === "all" ? true : (t.departamento ?? "") === departamentoFilter;
       const matchesMun = municipioFilter === "all" ? true : (t.municipio ?? "") === municipioFilter;
       const matchesMineral = mineralFilter === "all" ? true :
         (mineralesByTitulo[t.id] ?? []).some((m) => String(m.id) === mineralFilter);
-      return matchesQuery && matchesDept && matchesMun && matchesMineral;
+      return matchesQuery && matchesTitular && matchesDept && matchesMun && matchesMineral;
     });
     const dir = sortDir === "asc" ? 1 : -1;
     return [...filtered].sort((a, b) => {
@@ -114,10 +120,11 @@ export default function AdminTitulosMinerosPage() {
         case "placa": return a.placa_mina.toLowerCase().localeCompare(b.placa_mina.toLowerCase()) * dir;
         case "departamento": return (a.departamento ?? "").toLowerCase().localeCompare((b.departamento ?? "").toLowerCase()) * dir;
         case "municipio": return (a.municipio ?? "").toLowerCase().localeCompare((b.municipio ?? "").toLowerCase()) * dir;
+        case "titular": return (a.nombre_titular ?? "").toLowerCase().localeCompare((b.nombre_titular ?? "").toLowerCase()) * dir;
         default: return 0;
       }
     });
-  }, [query.data, q, departamentoFilter, municipioFilter, mineralFilter, mineralesByTitulo, sortKey, sortDir]);
+  }, [query.data, q, titularFilter, departamentoFilter, municipioFilter, mineralFilter, mineralesByTitulo, sortKey, sortDir]);
 
   const SortIndicator = ({ k }: { k: SortKey }) => {
     if (sortKey !== k) return <span className="ml-1 text-neutral-300">↕</span>;
@@ -147,6 +154,10 @@ export default function AdminTitulosMinerosPage() {
           <div className="md:col-span-2">
             <label className="block text-xs font-medium text-neutral-600">Buscar (id, placa, nombre, departamento o municipio)</label>
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ej: 12, ABC-123, Mina Esperanza..." className="mt-1 w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-neutral-600">Titular</label>
+            <input value={titularFilter} onChange={(e) => setTitularFilter(e.target.value)} placeholder="Buscar titular..." className="mt-1 w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm" />
           </div>
           <div>
             <label className="block text-xs font-medium text-neutral-600">Departamento</label>
@@ -185,6 +196,7 @@ export default function AdminTitulosMinerosPage() {
                     <th className="px-4 py-3 text-left"><ThButton k="id">ID</ThButton></th>
                     <th className="px-4 py-3 text-left"><ThButton k="placa">Placa mina</ThButton></th>
                     <th className="px-4 py-3 text-left">Nombre mina</th>
+                    <th className="px-4 py-3 text-left"><ThButton k="titular">Titular</ThButton></th>
                     <th className="px-4 py-3 text-left"><ThButton k="departamento">Departamento</ThButton></th>
                     <th className="px-4 py-3 text-left"><ThButton k="municipio">Municipio</ThButton></th>
                     <th className="px-4 py-3 text-left">Minerales</th>
@@ -199,6 +211,7 @@ export default function AdminTitulosMinerosPage() {
                         <Link href={`/admin/titulos-mineros/${t.id}`} className="hover:underline">{t.placa_mina}</Link>
                       </td>
                       <td className="px-4 py-3">{t.nombre_proyecto ?? "—"}</td>
+                      <td className="px-4 py-3">{t.nombre_titular ?? "—"}</td>
                       <td className="px-4 py-3">{t.departamento ?? "—"}</td>
                       <td className="px-4 py-3">{t.municipio ?? "—"}</td>
                       <td className="px-4 py-3">
@@ -218,7 +231,7 @@ export default function AdminTitulosMinerosPage() {
                     </tr>
                   ))}
                   {filteredAndSorted.length === 0 && (
-                    <tr><td colSpan={7} className="px-4 py-6 text-center">No hay títulos.</td></tr>
+                    <tr><td colSpan={8} className="px-4 py-6 text-center">No hay títulos.</td></tr>
                   )}
                 </tbody>
               </table>

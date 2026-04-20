@@ -9,7 +9,10 @@ import { getToken } from "@/shared/auth/token";
 type OperarioListOut = {
   id_usuario: number;
   id_titular: number;
-  id_titulo_principal: number;
+  nombre: string | null;
+  id_titulo_minero: number | null;
+  placa_titulo_minero: string | null;
+  nombre_proyecto_minero: string | null;
   telefono: string | null;
   tipo_direccion: string | null;
   direccion: string | null;
@@ -91,7 +94,7 @@ export default function TitularOperariosPage() {
                 <thead className="text-xs uppercase tracking-wide text-neutral-500 bg-white">
                   <tr>
                     <th className="text-left font-semibold px-4 py-3">
-                      ID usuario
+                      Nombre
                     </th>
                     <th className="text-left font-semibold px-4 py-3">
                       Título principal
@@ -110,10 +113,12 @@ export default function TitularOperariosPage() {
                   {query.data.map((o) => (
                     <tr key={o.id_usuario} className="hover:bg-neutral-50">
                       <td className="px-4 py-3 text-neutral-700">
-                        {o.id_usuario}
+                        {o.nombre ?? "—"}
                       </td>
                       <td className="px-4 py-3 text-neutral-700">
-                        {o.id_titulo_principal}
+                        {o.placa_titulo_minero && o.nombre_proyecto_minero
+                          ? `${o.placa_titulo_minero} — ${o.nombre_proyecto_minero}`
+                          : o.placa_titulo_minero ?? "—"}
                       </td>
                       <td className="px-4 py-3 text-neutral-700">
                         {o.telefono ?? "—"}
@@ -125,7 +130,7 @@ export default function TitularOperariosPage() {
 
                       <td className="px-4 py-3 text-right">
                         <Link
-                          href={`/dashboard/operarios/${o.id_usuario}/edit`}
+                          href={`/dashboard/operarios/${o.id_usuario}`}
                           className="rounded-lg px-3 py-2 text-sm font-medium border border-neutral-300 bg-white text-neutral-900 hover:bg-neutral-50"
                         >
                           Ver

@@ -60,9 +60,9 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
 
     if (me?.rol === "admin_gfd") {
       base.push({ href: "/admin/users", label: "Usuarios" });
+      base.push({ href: "/admin/operarios", label: "Operarios" });
       base.push({ href: "/admin/titulos-mineros", label: "Títulos mineros" });
       base.push({ href: "/admin/minerales", label: "Minerales" });
-      base.push({ href: "/admin/frentes-produccion", label: "Frentes de producción" });
       base.push({ href: "/admin/produccion", label: "Producción" });
       base.push({ href: "/admin/dashboard/produccion", label: "Dashboard producción" });
       base.push({ href: "/admin/geovisor", label: "Geovisor" });
@@ -77,6 +77,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
     }
 
     if (me?.rol === "operario") {
+      base.push({ href: "/operarios/perfil", label: "Mi perfil" });
       base.push({ href: "/operarios/produccion", label: "Registrar producción" });
     }
 

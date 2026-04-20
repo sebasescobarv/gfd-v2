@@ -61,7 +61,6 @@ type PorTituloOut = {
   municipio: string | null;
   cantidad_bruta: number;
   cantidad_pura: number;
-  ley_promedio: number | null;
   inversion_global: number | null;
   inversion_ejecutada: number | null;
 };
@@ -324,17 +323,6 @@ export default function DashboardProduccionAdminPage() {
     Bruto: row.cantidad_bruta,
     Puro: row.cantidad_pura,
   }));
-
-  // ── Ley por título (with semaphore color) ─────────────────────────────────
-
-  const leyData = (data?.por_titulo ?? [])
-    .filter((t) => t.ley_promedio != null)
-    .slice(0, 15)
-    .map((t) => ({
-      name: t.placa_mina,
-      ley: t.ley_promedio!,
-      color: leyColor(t.ley_promedio),
-    }));
 
   // ── Inversión por título ───────────────────────────────────────────────────
 
@@ -690,49 +678,6 @@ export default function DashboardProduccionAdminPage() {
               )}
             </div>
 
-            {/* 4. BarChart vertical: ley mineral por título (semáforo) */}
-            <div className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm">
-              <h3 className="mb-3 text-sm font-semibold text-neutral-700">
-                Ley mineral por título
-                <span className="ml-2 font-normal text-neutral-400">
-                  (verde &gt;15%, amarillo 8–15%, rojo &lt;8%)
-                </span>
-              </h3>
-              {leyData.length === 0 ? (
-                <p className="py-8 text-center text-xs text-neutral-400">
-                  Sin datos de ley mineral
-                </p>
-              ) : (
-                <ResponsiveContainer width="100%" height={240}>
-                  <BarChart data={leyData}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-                    <XAxis
-                      dataKey="name"
-                      tick={{ fontSize: 10 }}
-                      tickLine={false}
-                      interval={0}
-                      angle={-35}
-                      textAnchor="end"
-                      height={50}
-                    />
-                    <YAxis
-                      tick={{ fontSize: 11 }}
-                      tickLine={false}
-                      axisLine={false}
-                      unit="%"
-                    />
-                    <Tooltip
-                      formatter={(v: any) => [`${fmt(Number(v), 1)} %`, "Ley"]}
-                    />
-                    <Bar dataKey="ley" name="Ley %" radius={[4, 4, 0, 0]}>
-                      {leyData.map((entry, i) => (
-                        <Cell key={i} fill={entry.color} />
-                      ))}
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
-              )}
-            </div>
           </div>
 
           {/* 5. BarChart horizontal: inversión ejecutada vs global */}
@@ -790,9 +735,6 @@ export default function DashboardProduccionAdminPage() {
                       <th className="px-4 py-3 text-right font-medium text-neutral-600">
                         Puro
                       </th>
-                      <th className="px-4 py-3 text-right font-medium text-neutral-600">
-                        Ley
-                      </th>
                       <th className="min-w-[120px] px-4 py-3 font-medium text-neutral-600">
                         Inversión
                       </th>
@@ -821,14 +763,6 @@ export default function DashboardProduccionAdminPage() {
                           </td>
                           <td className="px-4 py-3 text-right text-neutral-800">
                             {fmt(t.cantidad_pura)}
-                          </td>
-                          <td className="px-4 py-3 text-right">
-                            <span
-                              className="font-medium"
-                              style={{ color: leyColor(t.ley_promedio) }}
-                            >
-                              {fmtPct(t.ley_promedio)}
-                            </span>
                           </td>
                           <td className="px-4 py-3">
                             {pct != null ? (

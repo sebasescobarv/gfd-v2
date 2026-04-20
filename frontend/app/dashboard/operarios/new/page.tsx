@@ -8,7 +8,6 @@ import { apiFetch } from "@/shared/api/client";
 import { getToken } from "@/shared/auth/token";
 
 type Titulo = { id: number; placa_mina: string; };
-type Frente = { id: number; id_titulo_minero: number; nombre: string; };
 
 const TIPOS_DOCUMENTO = [
   { value: "cedula", label: "Cédula de ciudadanía" },
@@ -32,8 +31,7 @@ export default function CreateOperarioPage() {
     numero_documento: "",
     email: "",
     password: "",
-    id_titulo_principal: "",
-    ids_frentes: [] as number[],
+    id_titulo_minero: "",
     telefono: "",
     tipo_direccion: "",
     direccion: "",
@@ -44,13 +42,6 @@ export default function CreateOperarioPage() {
     queryFn: async () => apiFetch<Titulo[]>("/titulos-mineros", { token }),
   });
 
-  const frentesQuery = useQuery({
-    queryKey: ["frentes-mine", form.id_titulo_principal],
-    enabled: !!form.id_titulo_principal,
-    queryFn: async () =>
-      apiFetch<Frente[]>(`/frentes-produccion/mine?id_titulo_minero=${form.id_titulo_principal}`, { token }),
-  });
-
   const createMutation = useMutation({
     mutationFn: async () => {
       return apiFetch("/operarios/mine", {
@@ -58,7 +49,7 @@ export default function CreateOperarioPage() {
         token,
         body: JSON.stringify({
           ...form,
-          id_titulo_principal: Number(form.id_titulo_principal),
+          id_titulo_minero: Number(form.id_titulo_minero),
         }),
       });
     },
@@ -68,13 +59,6 @@ export default function CreateOperarioPage() {
 
   function updateField(name: string, value: string) {
     setForm((f) => ({ ...f, [name]: value }));
-  }
-
-  function toggleFrente(id: number) {
-    setForm((f) => {
-      const exists = f.ids_frentes.includes(id);
-      return { ...f, ids_frentes: exists ? f.ids_frentes.filter((x) => x !== id) : [...f.ids_frentes, id] };
-    });
   }
 
   function submit(e: React.FormEvent) {
@@ -112,24 +96,12 @@ export default function CreateOperarioPage() {
         <input placeholder="Contraseña *" type="password" value={form.password} onChange={(e) => updateField("password", e.target.value)} className="w-full border rounded-lg px-3 py-2" required />
 
         <div>
-          <label className="block text-sm font-medium text-neutral-700 mb-1">Título minero principal *</label>
-          <select value={form.id_titulo_principal} onChange={(e) => updateField("id_titulo_principal", e.target.value)} className="w-full border rounded-lg px-3 py-2" required>
+          <label className="block text-sm font-medium text-neutral-700 mb-1">Título minero *</label>
+          <select value={form.id_titulo_minero} onChange={(e) => updateField("id_titulo_minero", e.target.value)} className="w-full border rounded-lg px-3 py-2" required>
             <option value="">Seleccionar título</option>
             {titulosQuery.data?.map((t) => <option key={t.id} value={t.id}>{t.placa_mina}</option>)}
           </select>
         </div>
-
-        {frentesQuery.data && frentesQuery.data.length > 0 && (
-          <div>
-            <div className="text-sm font-medium mb-2">Frentes</div>
-            {frentesQuery.data.map((f) => (
-              <label key={f.id} className="flex gap-2 text-sm items-center mb-1">
-                <input type="checkbox" checked={form.ids_frentes.includes(f.id)} onChange={() => toggleFrente(f.id)} />
-                {f.nombre}
-              </label>
-            ))}
-          </div>
-        )}
 
         <input placeholder="Teléfono" value={form.telefono} onChange={(e) => updateField("telefono", e.target.value)} className="w-full border rounded-lg px-3 py-2" />
         <input placeholder="Tipo dirección" value={form.tipo_direccion} onChange={(e) => updateField("tipo_direccion", e.target.value)} className="w-full border rounded-lg px-3 py-2" />

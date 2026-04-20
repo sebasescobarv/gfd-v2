@@ -11,6 +11,7 @@ import { getToken } from "@/shared/auth/token";
 type MapItem = {
   id: number;
   placa_mina: string;
+  nombre_proyecto: string | null;
   departamento: string | null;
   municipio: string | null;
   lat: number | null;
@@ -24,8 +25,6 @@ type DashboardProduccion = {
   unidad_bruto: string | null;
   total_puro: number;
   unidad_puro: string | null;
-  ley_promedio: number | null;
-  total_frentes_activos: number;
   primera_fecha: string | null;
   ultima_fecha: string | null;
 };
@@ -95,6 +94,20 @@ export default function MapView({ items }: { items: MapItem[] }) {
     [items]
   );
 
+  const noCoordItems = useMemo(
+    () =>
+      items.filter(
+        (item) =>
+          item.lat === null ||
+          item.lng === null ||
+          item.lat < -90 ||
+          item.lat > 90 ||
+          item.lng < -180 ||
+          item.lng > 180
+      ),
+    [items]
+  );
+
   async function handleLoadResumen(tituloId: number) {
     if (resumenes[tituloId]) return;
 
@@ -130,6 +143,7 @@ export default function MapView({ items }: { items: MapItem[] }) {
   }
 
   return (
+    <div className="space-y-4">
     <div className="h-[500px] w-full overflow-hidden rounded-xl border border-neutral-200">
       <MapContainer
         center={[6.2442, -75.5812]}
@@ -160,7 +174,12 @@ export default function MapView({ items }: { items: MapItem[] }) {
                 }}
               >
                 <div className="min-w-[240px] text-sm">
-                  <div className="font-semibold">{item.placa_mina}</div>
+                  <div className="font-semibold">
+                    {item.nombre_proyecto ?? item.placa_mina}
+                  </div>
+                  {item.nombre_proyecto && (
+                    <div className="text-xs text-neutral-500">{item.placa_mina}</div>
+                  )}
 
                   <div className="mb-3 text-neutral-700">
                     {item.municipio ?? "Sin municipio"},{" "}
@@ -196,14 +215,6 @@ export default function MapView({ items }: { items: MapItem[] }) {
                         {formatUnidad(resumen.unidad_puro)}
                       </div>
                       <div>
-                        <span className="font-medium">Ley promedio:</span>{" "}
-                        {formatNumber(resumen.ley_promedio)}
-                      </div>
-                      <div>
-                        <span className="font-medium">Frentes activos:</span>{" "}
-                        {resumen.total_frentes_activos}
-                      </div>
-                      <div>
                         <span className="font-medium">Primera fecha:</span>{" "}
                         {formatFecha(resumen.primera_fecha)}
                       </div>
@@ -219,6 +230,48 @@ export default function MapView({ items }: { items: MapItem[] }) {
           );
         })}
       </MapContainer>
+    </div>
+
+    {noCoordItems.length > 0 && (
+      <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
+        <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-amber-800">
+          <span>⚠</span>
+          <span>
+            {noCoordItems.length}{" "}
+            {noCoordItems.length === 1
+              ? "título sin coordenadas"
+              : "títulos sin coordenadas"}{" "}
+            (no se muestran en el mapa)
+          </span>
+        </div>
+        <ul className="space-y-1">
+          {noCoordItems.map((item) => (
+            <li
+              key={item.id}
+              className="flex items-center gap-2 text-sm text-amber-700"
+            >
+              <span className="font-medium">
+                {item.nombre_proyecto ?? item.placa_mina}
+              </span>
+              {item.nombre_proyecto && (
+                <span className="text-xs text-amber-500">{item.placa_mina}</span>
+              )}
+              {(item.municipio || item.departamento) && (
+                <span className="text-amber-600">
+                  —{" "}
+                  {[item.municipio, item.departamento]
+                    .filter(Boolean)
+                    .join(", ")}
+                </span>
+              )}
+              <span className="ml-auto text-xs text-amber-500">
+                Sin lat/lng
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    )}
     </div>
   );
 }

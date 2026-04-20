@@ -49,7 +49,7 @@ const formSchema = z.object({
   is_active: z.boolean(),
 
   // En el form manejamos IDs como string (por select/input hidden)
-  id_titulo_principal: z
+  id_titulo_minero: z
     .string()
     .min(1, "Título minero es requerido")
     .refine((v) => /^\d+$/.test(v), "Título minero inválido"),
@@ -81,6 +81,7 @@ export default function AdminOperariosNewPage() {
   const [checkingAccess, setCheckingAccess] = useState(true);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [created, setCreated] = useState(false);
 
   const token = useMemo(() => getToken(), []);
 
@@ -88,6 +89,7 @@ export default function AdminOperariosNewPage() {
     register,
     handleSubmit,
     setError,
+    reset,
     setValue,
     watch,
     formState: { errors },
@@ -103,12 +105,12 @@ export default function AdminOperariosNewPage() {
       email: "",
       password: "",
       is_active: true,
-      id_titulo_principal: "",
+      id_titulo_minero: "",
       id_titular: "",
     },
   });
 
-  const selectedTituloIdStr = watch("id_titulo_principal");
+  const selectedTituloIdStr = watch("id_titulo_minero");
   const selectedTituloId = Number(selectedTituloIdStr || 0);
 
   useEffect(() => {
@@ -206,13 +208,13 @@ export default function AdminOperariosNewPage() {
             is_active: values.is_active,
           },
           id_titular: Number(values.id_titular),
-          id_titulo_principal: Number(values.id_titulo_principal),
+          id_titulo_minero: Number(values.id_titulo_minero),
         },
         token
       );
 
       await queryClient.invalidateQueries({ queryKey: ["operarios"] });
-      router.push("/admin/operarios");
+      setCreated(true);
     } catch (err: any) {
       if (err?.kind === "Validation") {
         const fieldErrors: Record<string, string> = err.fieldErrors ?? {};
@@ -248,6 +250,47 @@ export default function AdminOperariosNewPage() {
   const titulos = titulosQuery.data ?? [];
   const titularName = titularQuery.data ? formatUserName(titularQuery.data) : "";
 
+  if (created) {
+    return (
+      <div className="p-6">
+        <div className="mb-6">
+          <h1 className="text-2xl font-semibold text-neutral-900">
+            Crear operario
+          </h1>
+          <p className="mt-1 text-sm text-neutral-600">
+            Operario = Usuario + Perfil (Titular + Título)
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-green-200 bg-green-50 p-6 shadow-sm">
+          <div className="mb-1 text-base font-semibold text-green-900">
+            Operario creado exitosamente
+          </div>
+          <p className="mb-5 text-sm text-green-800">
+            El nuevo operario fue registrado y asignado al título minero.
+          </p>
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => {
+                reset();
+                setCreated(false);
+              }}
+              className="rounded-xl border border-green-700 bg-white px-4 py-2 text-sm font-medium text-green-800 shadow-sm hover:bg-green-50"
+            >
+              Crear otro
+            </button>
+            <button
+              onClick={() => router.push("/admin/operarios")}
+              className="rounded-xl bg-green-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-green-800"
+            >
+              Volver a la lista
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="p-6">
       <div className="mb-6 flex items-start justify-between gap-4">
@@ -262,7 +305,7 @@ export default function AdminOperariosNewPage() {
 
         <div className="flex items-center gap-2">
           <Link
-            href="/admin/users"
+            href="/admin/operarios"
             className="rounded-xl border border-neutral-200 bg-white px-4 py-2 text-sm font-medium text-neutral-800 shadow-sm hover:bg-neutral-50"
           >
             Volver
@@ -282,10 +325,10 @@ export default function AdminOperariosNewPage() {
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <Field
               label="Título minero"
-              error={errors.id_titulo_principal?.message}
+              error={errors.id_titulo_minero?.message}
               input={
                 <select
-                  {...register("id_titulo_principal")}
+                  {...register("id_titulo_minero")}
                   className="w-full rounded-xl border border-neutral-200 bg-white px-3 py-2 text-sm outline-none focus:border-green-600"
                   disabled={titulosQuery.isLoading || titulosQuery.isError}
                 >
