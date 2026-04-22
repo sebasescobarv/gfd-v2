@@ -47,6 +47,11 @@ class TituloMineroBase(BaseModel):
     resolucion_aprobado_anm: Optional[str] = None
     ruta_pdf_pto: Optional[str] = None
 
+    vertices_poligono: Optional[str] = None
+    area_ha: Optional[float] = None
+    fecha_inscripcion: Optional[date] = None
+    clasificacion: Optional[str] = None
+
     estado_titulo: Optional[str] = None
     observaciones: Optional[str] = None
 
@@ -117,6 +122,11 @@ class TituloMineroOut(BaseModel):
     resolucion_aprobado_anm: Optional[str]
     ruta_pdf_pto: Optional[str]
 
+    vertices_poligono: Optional[str]
+    area_ha: Optional[float]
+    fecha_inscripcion: Optional[date]
+    clasificacion: Optional[str]
+
     estado_titulo: Optional[str]
     observaciones: Optional[str]
 
@@ -143,3 +153,6 @@ class TituloMineroListOut(BaseModel):
     municipio: str | None
     lat: float | None
     lng: float | None
+    fecha_expiracion: date | None = None
+    id_titular: int | None = None
+    nombre_titular: str | None = None

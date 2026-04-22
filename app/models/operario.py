@@ -1,4 +1,4 @@
-from sqlalchemy import String, ForeignKey
+from sqlalchemy import Integer, String, ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.db import Base
@@ -18,7 +18,13 @@ class OperarioProfile(Base):
         nullable=False,
     )
 
-    id_titulo_principal: Mapped[int | None] = mapped_column(nullable=True)
+    # DB column is nullable=True (migration adds it that way for compatibility
+    # with pre-existing rows).  A None value must be rejected at the API layer.
+    id_titulo_minero: Mapped[int | None] = mapped_column(
+        Integer,
+        ForeignKey("gfd.titulos_mineros.id", ondelete="RESTRICT"),
+        nullable=True,
+    )
 
     telefono: Mapped[str | None] = mapped_column(String(20), nullable=True)
     tipo_direccion: Mapped[str | None] = mapped_column(String(20), nullable=True)

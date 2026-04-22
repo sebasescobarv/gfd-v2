@@ -1,4 +1,4 @@
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict
 
 # ---------------- Titular ----------------
 class OperarioCreateByTitular(BaseModel):
@@ -12,16 +12,13 @@ class OperarioCreateByTitular(BaseModel):
     email: str
     password: str
     # --- datos perfil operario ---
-    id_titulo_principal: int
-    # frentes asignados: exactamente uno
-    ids_frentes: list[int] = Field(min_length=1, max_length=1)
+    id_titulo_minero: int
     telefono: str | None = None
     tipo_direccion: str | None = None
     direccion: str | None = None
 
 class OperarioUpdateByTitular(BaseModel):
-    id_titulo_principal: int | None = None
-    ids_frentes: list[int] | None = Field(default=None, min_length=1, max_length=1)
+    id_titulo_minero: int | None = None
     telefono: str | None = None
     tipo_direccion: str | None = None
     direccion: str | None = None
@@ -41,26 +38,17 @@ class OperarioUserCreate(BaseModel):
 class OperarioCreateByAdmin(BaseModel):
     user: OperarioUserCreate
     id_titular: int
-    id_titulo_principal: int
-    ids_frentes: list[int] = Field(min_length=1, max_length=1)
+    id_titulo_minero: int
     telefono: str | None = None
     tipo_direccion: str | None = None
     direccion: str | None = None
 
 # ---------------- Output ----------------
-class FrenteOut(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-    id: int
-    nombre: str
-    id_titulo_minero: int
-    is_active: bool
-
 class OperarioOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id_usuario: int
     id_titular: int
-    id_titulo_principal: int
+    id_titulo_minero: int
     telefono: str | None = None
     tipo_direccion: str | None = None
     direccion: str | None = None
-    ids_frentes: list[int] = []

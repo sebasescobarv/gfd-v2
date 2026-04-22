@@ -28,24 +28,28 @@ import { getMeApi } from "@/features/auth/me.api";
 type Intervalo = "day" | "week" | "month" | "year";
 
 type KPIs = {
-  cantidad_bruta_total: number;
-  cantidad_pura_total: number;
-  ley_mineral_promedio: number | null;
+  toneladas_totales: number;
+  gramos_totales: number;
+  ley_mineral_promedio?: number | null;
   titulos_activos: number;
   titulos_con_alertas: number;
 };
 
 type PeriodoOut = {
   periodo: string;
-  cantidad_bruta: number;
-  cantidad_pura: number;
+  toneladas: number;
+  gramos: number;
 };
 
 type PorMineralOut = {
   id_mineral: number;
   nombre: string;
-  cantidad_bruta: number;
-  cantidad_pura: number;
+  cantidad_gramos: number;
+};
+
+type PorDepartamentoOut = {
+  departamento: string | null;
+  toneladas: number;
 };
 
 type PorTituloOut = {
@@ -55,8 +59,8 @@ type PorTituloOut = {
   titular: string;
   mineral: string | null;
   municipio: string | null;
-  cantidad_bruta: number;
-  cantidad_pura: number;
+  toneladas: number;
+  gramos: number;
   inversion_global: number | null;
   inversion_ejecutada: number | null;
 };
@@ -72,15 +76,13 @@ type DashboardData = {
   kpis: KPIs;
   serie_temporal: PeriodoOut[];
   por_mineral: PorMineralOut[];
-  por_departamento: { departamento: string | null; cantidad_bruta: number }[];
+  por_departamento: PorDepartamentoOut[];
   por_titulo: PorTituloOut[];
   alertas: AlertaOut[];
-  por_frente: { id_frente: number; nombre: string; cantidad_bruta: number; cantidad_pura: number }[];
 };
 
 type MineralItem = { id: number; nombre: string };
 type TituloItem = { id: number; placa_mina: string; nombre_proyecto: string | null };
-type FrenteItem = { id: number; nombre: string };
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -134,8 +136,8 @@ function Skeleton({ className }: { className?: string }) {
 function DashboardSkeleton() {
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
-        {Array.from({ length: 5 }).map((_, i) => (
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+        {Array.from({ length: 4 }).map((_, i) => (
           <Skeleton key={i} className="h-24" />
         ))}
       </div>
@@ -210,7 +212,6 @@ export default function TitularProduccionPage() {
   const [fechaFin, setFechaFin] = useState("");
   const [idMineral, setIdMineral] = useState("");
   const [idTitulo, setIdTitulo] = useState("");
-  const [idFrente, setIdFrente] = useState("");
   const [intervalo, setIntervalo] = useState<Intervalo>("month");
 
   useEffect(() => {
@@ -251,21 +252,6 @@ export default function TitularProduccionPage() {
       apiFetch<TituloItem[]>("/titulos-mineros", { token: token! }),
   });
 
-  const frentesQuery = useQuery({
-    queryKey: ["frentes-produccion", idTitulo],
-    enabled: roleChecked && !!idTitulo,
-    queryFn: () =>
-      apiFetch<FrenteItem[]>(
-        `/frentes-produccion?id_titulo_minero=${idTitulo}`,
-        { token: token! }
-      ),
-  });
-
-  // When titulo changes, reset frente
-  useEffect(() => {
-    setIdFrente("");
-  }, [idTitulo]);
-
   // ── Dashboard data query ───────────────────────────────────────────────────
 
   const dashParams = useMemo(() => {
@@ -274,10 +260,9 @@ export default function TitularProduccionPage() {
     if (fechaFin) p.set("fecha_fin", fechaFin);
     if (idMineral) p.set("id_mineral", idMineral);
     if (idTitulo) p.set("id_titulo_minero", idTitulo);
-    if (idFrente) p.set("id_frente_produccion", idFrente);
     p.set("intervalo", intervalo);
     return p.toString();
-  }, [fechaInicio, fechaFin, idMineral, idTitulo, idFrente, intervalo]);
+  }, [fechaInicio, fechaFin, idMineral, idTitulo, intervalo]);
 
   const dashQuery = useQuery({
     queryKey: ["dashboard-titular-produccion", dashParams],
@@ -297,8 +282,8 @@ export default function TitularProduccionPage() {
 
   const serieData = (data?.serie_temporal ?? []).map((row) => ({
     periodo: formatPeriodo(row.periodo, intervalo),
-    Bruto: row.cantidad_bruta,
-    Puro: row.cantidad_pura,
+    Bruto: row.toneladas,
+    Gramos: row.gramos,
   }));
 
   // ── Inversión por título ───────────────────────────────────────────────────
@@ -359,7 +344,7 @@ export default function TitularProduccionPage() {
           ))}
         </div>
 
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {/* Fecha inicio */}
           <div>
             <label className="block text-xs font-medium text-neutral-600">
@@ -423,26 +408,6 @@ export default function TitularProduccionPage() {
               ))}
             </select>
           </div>
-
-          {/* Frente */}
-          <div>
-            <label className="block text-xs font-medium text-neutral-600">
-              Frente
-            </label>
-            <select
-              value={idFrente}
-              onChange={(e) => setIdFrente(e.target.value)}
-              disabled={!idTitulo}
-              className="mt-1 w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 focus:outline-none focus:ring-2 focus:ring-emerald-200 disabled:opacity-50"
-            >
-              <option value="">Todos</option>
-              {(frentesQuery.data ?? []).map((f) => (
-                <option key={f.id} value={f.id}>
-                  {f.nombre}
-                </option>
-              ))}
-            </select>
-          </div>
         </div>
 
         {/* Clear button */}
@@ -453,7 +418,6 @@ export default function TitularProduccionPage() {
               setFechaFin("");
               setIdMineral("");
               setIdTitulo("");
-              setIdFrente("");
             }}
             className="rounded-lg border border-neutral-200 px-3 py-1.5 text-xs font-medium text-neutral-600 hover:bg-neutral-50"
           >
@@ -475,21 +439,16 @@ export default function TitularProduccionPage() {
       ) : data ? (
         <div className="space-y-6">
           {/* KPI Cards */}
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
             <KpiCard
               label="Producción bruta total"
-              value={fmt(data.kpis.cantidad_bruta_total)}
+              value={fmt(data.kpis.toneladas_totales)}
               sub="toneladas"
             />
             <KpiCard
               label="Mineral puro total"
-              value={fmt(data.kpis.cantidad_pura_total)}
-              sub="toneladas"
-            />
-            <KpiCard
-              label="Ley mineral promedio"
-              value={fmtPct(data.kpis.ley_mineral_promedio)}
-              sub="% de pureza"
+              value={fmt(data.kpis.gramos_totales)}
+              sub="gramos"
             />
             <KpiCard
               label="Títulos activos"
@@ -504,10 +463,10 @@ export default function TitularProduccionPage() {
 
           {/* Charts grid */}
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            {/* 1. ComposedChart: bruto (bars) + puro (line) over time */}
+            {/* 1. ComposedChart: bruto (bars) + mineral (line) over time */}
             <div className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm">
               <h3 className="mb-3 text-sm font-semibold text-neutral-700">
-                Serie temporal — Bruto vs Puro
+                Serie temporal — Bruto (t) vs Mineral (g)
               </h3>
               {serieData.length === 0 ? (
                 <p className="py-8 text-center text-xs text-neutral-400">
@@ -517,18 +476,29 @@ export default function TitularProduccionPage() {
                 <ResponsiveContainer width="100%" height={240}>
                   <ComposedChart data={serieData}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-                    <XAxis
-                      dataKey="periodo"
+                    <XAxis dataKey="periodo" tick={{ fontSize: 11 }} tickLine={false} />
+                    <YAxis
+                      yAxisId="left"
                       tick={{ fontSize: 11 }}
                       tickLine={false}
+                      axisLine={false}
+                      label={{ value: "t", position: "insideTopLeft", fontSize: 10, fill: "#94a3b8" }}
                     />
-                    <YAxis tick={{ fontSize: 11 }} tickLine={false} axisLine={false} />
+                    <YAxis
+                      yAxisId="right"
+                      orientation="right"
+                      tick={{ fontSize: 11 }}
+                      tickLine={false}
+                      axisLine={false}
+                      label={{ value: "g", position: "insideTopRight", fontSize: 10, fill: "#94a3b8" }}
+                    />
                     <Tooltip content={<ChartTooltip />} />
                     <Legend wrapperStyle={{ fontSize: 11 }} />
-                    <Bar dataKey="Bruto" fill="#10b981" radius={[4, 4, 0, 0]} barSize={20} />
+                    <Bar yAxisId="left" dataKey="Bruto" fill="#10b981" radius={[4, 4, 0, 0]} barSize={20} />
                     <Line
+                      yAxisId="right"
                       type="monotone"
-                      dataKey="Puro"
+                      dataKey="Gramos"
                       stroke="#3b82f6"
                       strokeWidth={2}
                       dot={false}
@@ -552,7 +522,7 @@ export default function TitularProduccionPage() {
                   <PieChart>
                     <Pie
                       data={data.por_mineral}
-                      dataKey="cantidad_bruta"
+                      dataKey="cantidad_gramos"
                       nameKey="nombre"
                       cx="50%"
                       cy="50%"
@@ -660,10 +630,10 @@ export default function TitularProduccionPage() {
                             {t.municipio ?? "—"}
                           </td>
                           <td className="px-4 py-3 text-right text-neutral-800">
-                            {fmt(t.cantidad_bruta)}
+                            {fmt(t.toneladas)}
                           </td>
                           <td className="px-4 py-3 text-right text-neutral-800">
-                            {fmt(t.cantidad_pura)}
+                            {fmt(t.gramos)}
                           </td>
                           <td className="px-4 py-3">
                             {pct != null ? (

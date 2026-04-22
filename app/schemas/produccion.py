@@ -4,124 +4,106 @@ from datetime import datetime
 from pydantic import BaseModel, ConfigDict, Field
 
 
-class ProduccionCreate(BaseModel):
-    id_turno: int = Field(gt=0)
+# ── Produccion Cruda ──────────────────────────────────────────────────────
 
-    cantidad_bruto: float = Field(gt=0)
-    unidad_cantidad_bruto: str = Field(min_length=1, max_length=10)
-
-    cantidad_puro: float = Field(ge=0)
-    unidad_cantidad_puro: str = Field(min_length=1, max_length=10)
-
-    ley_mineral: float | None = None
+class ProduccionCrudaCreate(BaseModel):
+    cantidad_toneladas: float = Field(gt=0)
     observaciones: str | None = Field(default=None, max_length=255)
 
 
-class ProduccionUpdate(BaseModel):
-    # Correcciones: solo titular/admin
-    fecha_produccion: datetime | None = None
-
-    cantidad_bruto: float | None = None
-    unidad_cantidad_bruto: str | None = Field(
-        default=None, min_length=1, max_length=10
-    )
-
-    cantidad_puro: float | None = None
-    unidad_cantidad_puro: str | None = Field(
-        default=None, min_length=1, max_length=10
-    )
-
-    ley_mineral: float | None = None
+class ProduccionCrudaUpdate(BaseModel):
+    fecha: datetime | None = None
+    cantidad_toneladas: float | None = Field(default=None, gt=0)
     observaciones: str | None = Field(default=None, max_length=255)
 
 
-class ProduccionOut(BaseModel):
+class ProduccionCrudaOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
-
     id: int
     id_operario: int
     id_titulo_minero: int
-    id_frente_produccion: int
-    id_turno: int
-    id_mineral: int
-
-    fecha_produccion: datetime
-
-    cantidad_bruto: float
-    unidad_cantidad_bruto: str
-
-    cantidad_puro: float
-    unidad_cantidad_puro: str
-
-    ley_mineral: float | None
+    fecha: datetime
+    cantidad_toneladas: float
     observaciones: str | None
-
     created_at: datetime
     updated_at: datetime | None
 
 
-class ProduccionListOut(BaseModel):
+class ProduccionCrudaListOut(BaseModel):
     id: int
-
     id_operario: int
     operario_nombre: str
-
     id_titulo_minero: int
     titulo_nombre: str
     titulo_placa: str
+    fecha: datetime
+    cantidad_toneladas: float
 
-    id_frente_produccion: int
-    frente_nombre: str
 
-    id_turno: int
-    turno_nombre: str
+# ── Produccion Mineral ────────────────────────────────────────────────────
 
+class ProduccionMineralCreate(BaseModel):
+    id_mineral: int = Field(gt=0)
+    cantidad_gramos: float = Field(gt=0)
+    observaciones: str | None = Field(default=None, max_length=255)
+
+
+class ProduccionMineralUpdate(BaseModel):
+    fecha: datetime | None = None
+    id_mineral: int | None = Field(default=None, gt=0)
+    cantidad_gramos: float | None = Field(default=None, gt=0)
+    observaciones: str | None = Field(default=None, max_length=255)
+
+
+class ProduccionMineralOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    id_operario: int
+    id_titulo_minero: int
+    id_mineral: int
+    fecha: datetime
+    cantidad_gramos: float
+    observaciones: str | None
+    created_at: datetime
+    updated_at: datetime | None
+
+
+class ProduccionMineralListOut(BaseModel):
+    id: int
+    id_operario: int
+    operario_nombre: str
+    id_titulo_minero: int
+    titulo_nombre: str
+    titulo_placa: str
     id_mineral: int
     mineral_nombre: str
-
-    fecha_produccion: datetime
-    cantidad_bruto: float
-    unidad_cantidad_bruto: str
-    cantidad_puro: float
-    unidad_cantidad_puro: str
+    fecha: datetime
+    cantidad_gramos: float
 
 
-class ProduccionContextTurnoOut(BaseModel):
-    id: int
+# ── Admin create schemas ──────────────────────────────────────────────────
 
+class ProduccionCrudaAdminCreate(BaseModel):
+    id_operario: int = Field(gt=0)
+    id_titulo_minero: int = Field(gt=0)
+    fecha: datetime
+    cantidad_toneladas: float = Field(gt=0)
+    observaciones: str | None = Field(default=None, max_length=255)
+
+
+class ProduccionMineralAdminCreate(BaseModel):
+    id_operario: int = Field(gt=0)
+    id_titulo_minero: int = Field(gt=0)
+    id_mineral: int = Field(gt=0)
+    fecha: datetime
+    cantidad_gramos: float = Field(gt=0)
+    observaciones: str | None = Field(default=None, max_length=255)
+
+
+# ── Contexto para operario ────────────────────────────────────────────────
 
 class ProduccionContextOut(BaseModel):
     id_operario: int
     id_titulo_minero: int
-    id_frente_produccion: int
-    id_mineral: int
-    turnos: list[ProduccionContextTurnoOut]
-
-class ProduccionResumenTituloOut(BaseModel):
-    id_titulo_minero: int
-    total_registros: int
-
-    total_bruto: float
-    unidad_bruto: str | None
-
-    total_puro: float
-    unidad_puro: str | None
-
-    primera_fecha: datetime | None
-    ultima_fecha: datetime | None
-
-class ProduccionDashboardTituloOut(BaseModel):
-    id_titulo_minero: int
-
-    total_registros: int
-    total_bruto: float
-    unidad_bruto: str | None
-
-    total_puro: float
-    unidad_puro: str | None
-
-    ley_promedio: float | None
-    total_frentes_activos: int
-
-    primera_fecha: datetime | None
-    ultima_fecha: datetime | None
+    id_mineral: int | None
+    minerales_ids: list[int]

@@ -19,7 +19,11 @@ class TituloMinero(Base):
     municipio: Mapped[str | None] = mapped_column(String(50), nullable=True)
     lat: Mapped[float | None] = mapped_column(Float, nullable=True)
     lng: Mapped[float | None] = mapped_column(Float, nullable=True)
-    coordenadas: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # coordenadas is a PostGIS geometry(Point,4326) column managed exclusively
+    # by the trg_set_titulo_coordenadas DB trigger.  Mapping it as Text causes
+    # asyncpg to bind it as character varying, which PostgreSQL rejects even
+    # for NULL values.  Use lat/lng (plain floats) from Python; query the
+    # geometry column via raw SQL when needed.
     reservas_minerales: Mapped[float | None] = mapped_column(Numeric, nullable=True)
     tipo_mina: Mapped[str | None] = mapped_column(String(100), nullable=True)
     tipo_explotacion: Mapped[str | None] = mapped_column(String(20), nullable=True)
@@ -37,6 +41,10 @@ class TituloMinero(Base):
     resolucion_aprobado_anm: Mapped[str | None] = mapped_column(String(100), nullable=True)
     ruta_pdf_pto: Mapped[str | None] = mapped_column(String(255), nullable=True)
     estado_titulo: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    vertices_poligono: Mapped[str | None] = mapped_column(Text, nullable=True)
+    area_ha: Mapped[float | None] = mapped_column(Numeric, nullable=True)
+    fecha_inscripcion: Mapped[date | None] = mapped_column(Date, nullable=True)
+    clasificacion: Mapped[str | None] = mapped_column(String(50), nullable=True)
     observaciones: Mapped[str | None] = mapped_column(Text, nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=text("now()"))

@@ -58,6 +58,10 @@ def _build_out(titulo: TituloMinero, admin: User | None = None, titular: User | 
         pto=titulo.pto,
         resolucion_aprobado_anm=titulo.resolucion_aprobado_anm,
         ruta_pdf_pto=titulo.ruta_pdf_pto,
+        vertices_poligono=titulo.vertices_poligono,
+        area_ha=float(titulo.area_ha) if titulo.area_ha is not None else None,
+        fecha_inscripcion=titulo.fecha_inscripcion,
+        clasificacion=titulo.clasificacion,
         estado_titulo=titulo.estado_titulo,
         observaciones=titulo.observaciones,
         is_active=titulo.is_active,
@@ -80,15 +84,7 @@ async def create_titulo_minero(
         raise HTTPException(status_code=409, detail="placa_mina ya existe")
     titulo = TituloMinero(
         id_admin_creador=user.id,
-        id_titular=data.id_titular,
-        placa_mina=data.placa_mina,
-        nombre_proyecto=data.nombre_proyecto,
-        departamento=data.departamento,
-        municipio=data.municipio,
-        lat=data.lat,
-        lng=data.lng,
-        estado_titulo=data.estado_titulo,
-        licencia_ambiental=data.licencia_ambiental,
+        **data.model_dump(exclude_unset=False)
     )
     db.add(titulo)
     await db.commit()
@@ -123,6 +119,14 @@ async def list_titulos_mineros(
         raise HTTPException(status_code=403, detail="No autorizado")
     res = await db.execute(stmt.order_by(TituloMinero.id.desc()))
     rows = res.scalars().all()
+
+    titular_ids = {t.id_titular for t in rows if t.id_titular is not None}
+    titular_map: dict[int, User] = {}
+    if titular_ids:
+        u_res = await db.execute(select(User).where(User.id.in_(titular_ids)))
+        for u in u_res.scalars().all():
+            titular_map[u.id] = u
+
     return [
         TituloMineroListOut(
             id=t.id,
@@ -132,6 +136,9 @@ async def list_titulos_mineros(
             municipio=t.municipio,
             lat=t.lat,
             lng=t.lng,
+            fecha_expiracion=t.fecha_expiracion,
+            id_titular=t.id_titular,
+            nombre_titular=_full_name(titular_map.get(t.id_titular)) if t.id_titular else None,
         )
         for t in rows
     ]
